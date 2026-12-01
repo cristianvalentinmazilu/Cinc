@@ -1,8 +1,8 @@
 {
   "name": "Cinc",
   "short_name": "Cinc",
-  "description": "Apunta tus notas y calcula las medias de cada módulo",
-  "lang": "es",
+  "description": "Write down your grades and keep them at hand",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

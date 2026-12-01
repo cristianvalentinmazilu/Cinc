@@ -3,3 +3,6 @@
 datos-ejemplo.json
 # Configuración local del editor
 .claude/
+
+# Copias de seguridad con notas personales
+cinc-copia-*.json

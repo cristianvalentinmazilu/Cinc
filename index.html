@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cinc</title>
-  <meta name="description" content="Cinc: apunta tus notas y calcula las medias de cada módulo">
+  <meta name="description" content="Cinc: write down your grades and keep them at hand · apunta tus notas y tenlas siempre a mano">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -18,193 +18,183 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Los textos se ponen en el idioma elegido desde textos.js (atributos data-t…) -->
   <main class="pagina">
     <header class="cabecera">
       <div class="cabecera-texto">
         <h1>Cinc<span class="punto">.</span></h1>
-        <p id="resumen" class="resumen">Cargando notas…</p>
+        <p id="resumen" class="resumen" data-t="cargando">Cargando notas…</p>
       </div>
       <div class="acciones">
-        <button type="button" id="boton-sync" class="boton" hidden>Sincronizar</button>
-        <button type="button" id="boton-copia" class="boton">Copia</button>
-        <button type="button" id="boton-nueva-nota" class="boton boton-primario" hidden>+ Añadir nota</button>
+        <!-- Menú «⋯»: sincronizar, copia, idioma y «Acerca de» -->
+        <div class="menu">
+          <button type="button" id="boton-menu" class="boton boton-icono boton-menu" aria-haspopup="true"
+                  aria-expanded="false" aria-controls="menu-opciones" data-t-aria="menu.aria" data-t-title="menu.aria">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>
+          <div id="menu-opciones" class="menu-opciones" hidden>
+            <button type="button" id="boton-sync" class="menu-item" hidden>Sincronizar</button>
+            <button type="button" id="boton-copia" class="menu-item" data-t="menu.copia">Copia de seguridad</button>
+            <label class="menu-item menu-idioma">
+              <span data-t="pie.idioma">Idioma</span>
+              <select id="selector-idioma"></select>
+            </label>
+            <button type="button" id="boton-acerca" class="menu-item" data-t="pie.acerca">Acerca de Cinc</button>
+          </div>
+        </div>
+        <!-- En el móvil es un botón redondo flotante abajo a la derecha -->
+        <button type="button" id="boton-nueva-nota" class="boton boton-primario boton-nota" data-t-aria="boton.nuevaNota" hidden>
+          <span class="boton-nota-mas" aria-hidden="true">+</span>
+          <span class="boton-nota-texto" data-t="boton.nota">Nota</span>
+        </button>
       </div>
     </header>
 
-    <!-- Cursos (1.º, 2.º…) y la vista de todo el ciclo -->
-    <nav id="cursos" class="cursos" aria-label="Cursos"></nav>
+    <!-- Cursos (1.º, 2.º…) y la vista de todos juntos -->
+    <nav id="cursos" class="cursos" data-t-aria="cursos.aria" aria-label="Cursos"></nav>
 
     <div id="aviso" class="aviso aviso-principal" role="status" hidden>
       <span id="aviso-texto"></span>
-      <button type="button" id="cerrar-aviso" class="aviso-cerrar" aria-label="Cerrar el aviso" title="Cerrar">✕</button>
+      <button type="button" id="cerrar-aviso" class="aviso-cerrar" data-t-aria="aviso.cerrar" data-t-title="cerrar" aria-label="Cerrar el aviso" title="Cerrar">✕</button>
     </div>
 
-    <!-- Primer uso: todavía no hay módulos -->
+    <!-- Primer uso: todavía no hay asignaturas -->
     <section id="bienvenida" class="bienvenida" hidden>
-      <h2>Empieza creando tus módulos</h2>
-      <p>Cada módulo (o asignatura) agrupa las notas de sus exámenes y actividades. Después podrás añadir las notas y Cinc calculará las medias.</p>
+      <h2 data-t="bienvenida.titulo">Empieza creando tus asignaturas</h2>
+      <p data-t="bienvenida.texto"></p>
       <div class="bienvenida-botones">
-        <button type="button" id="boton-plantilla" class="boton boton-primario">Usar la plantilla de 1.º DAW</button>
-        <button type="button" id="boton-primer-modulo" class="boton">Crear un módulo</button>
-        <button type="button" class="boton boton-enlace" data-accion="importar">Cargar una copia o unos módulos</button>
+        <button type="button" id="boton-primer-modulo" class="boton boton-primario" data-t="bienvenida.crear">Crear una asignatura</button>
+        <button type="button" class="boton boton-enlace" data-accion="importar" data-t="bienvenida.cargar">Cargar una copia o unas asignaturas</button>
       </div>
     </section>
 
     <!-- Exámenes y entregas con fecha que aún no tienen nota -->
     <section id="proximas" class="proximas" aria-labelledby="titulo-proximas" hidden>
       <div class="titulo-con-boton">
-        <h2 id="titulo-proximas" class="titulo-seccion">Próximas fechas</h2>
-        <button type="button" id="boton-calendario" class="boton-enlace boton-pequeno">Añadir al calendario</button>
+        <h2 id="titulo-proximas" class="titulo-seccion" data-t="proximas.titulo">Próximas fechas</h2>
+        <button type="button" id="boton-calendario" class="boton-enlace boton-pequeno" data-t="proximas.calendario">Añadir al calendario</button>
       </div>
       <ul id="lista-proximas" class="lista-proximas"></ul>
     </section>
 
-    <!-- Vista «Ciclo»: un resumen por curso -->
+    <!-- Vista «Todos»: un resumen por curso -->
     <section id="seccion-ciclo" aria-labelledby="titulo-ciclo" hidden>
-      <h2 id="titulo-ciclo" class="titulo-seccion">Cursos</h2>
+      <h2 id="titulo-ciclo" class="titulo-seccion" data-t="todos.titulo">Cursos</h2>
       <div id="lista-cursos" class="rejilla"></div>
     </section>
 
-    <section id="seccion-modulos" aria-labelledby="titulo-modulos">
-      <div class="titulo-con-boton">
-        <h2 id="titulo-modulos" class="titulo-seccion">Módulos</h2>
-        <button type="button" class="boton-enlace boton-pequeno" data-accion="editar-curso">Editar curso</button>
-      </div>
-      <div id="modulos" class="rejilla"></div>
-    </section>
+    <!-- Asignaturas del curso: lista a la izquierda y detalle a la derecha
+         (en el móvil, una cosa u otra) -->
+    <div id="seccion-modulos" class="curso-vista">
+      <section class="columna-lista" aria-labelledby="titulo-modulos">
+        <div class="titulo-con-boton">
+          <h2 id="titulo-modulos" class="titulo-seccion" data-t="asignaturas.titulo">Asignaturas</h2>
+          <button type="button" class="boton-enlace boton-pequeno" data-accion="editar-curso" data-t="curso.editarBoton">Editar curso</button>
+        </div>
+        <div id="modulos" class="lista-asignaturas"></div>
+      </section>
 
-    <section id="detalle" class="detalle" aria-live="polite" hidden></section>
+      <section id="detalle" class="detalle" aria-live="polite" hidden></section>
+    </div>
 
     <footer class="pie">
-      Tus notas se guardan solo en este dispositivo. Haz una copia de seguridad de vez en cuando
-      desde el botón <strong>Copia</strong>.
-      <button type="button" id="boton-acerca" class="boton-enlace boton-pequeno">Acerca de Cinc</button>
+      <p class="creditos">
+        <span data-t="pie.creditos">Web hecha por</span>
+        <a href="https://www.instagram.com/_criis_.08/" target="_blank" rel="noopener">
+          <svg class="icono-instagram" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/>
+            <circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/>
+          </svg>Cristian Mazilu</a>
+      </p>
     </footer>
   </main>
 
   <!-- Formulario: nueva nota / editar nota -->
   <dialog id="dialogo-nota" class="dialogo" aria-labelledby="titulo-nota">
     <form id="form-nota" novalidate>
-      <h2 id="titulo-nota">Nueva nota</h2>
+      <h2 id="titulo-nota" data-t="nota.nueva">Nueva nota</h2>
 
       <label class="campo">
-        <span>Módulo</span>
+        <span data-t="campo.asignatura">Asignatura</span>
         <select name="modulo"></select>
       </label>
 
       <label class="campo">
-        <span>Nombre</span>
-        <input name="actividad" type="text" autocomplete="off" placeholder="Ej.: Prova 1, Pt1a, Lliurament 2…">
+        <span data-t="campo.nombre">Nombre</span>
+        <input name="actividad" type="text" autocomplete="off" data-t-placeholder="nota.nombrePh">
       </label>
 
       <div class="campos-fila fila-tipo">
         <label class="campo campo-tipo">
-          <span>Tipo</span>
+          <span data-t="campo.tipo">Tipo</span>
           <select name="tipo">
-            <option>Examen</option>
-            <option>Actividad</option>
+            <option value="Examen" data-t="tipo.Examen">Examen</option>
+            <option value="Actividad" data-t="tipo.Actividad">Actividad</option>
           </select>
         </label>
 
         <label class="campo">
-          <span>Nota</span>
-          <input name="nota" type="text" inputmode="decimal" autocomplete="off" placeholder="0 a 10">
-        </label>
-
-        <label class="campo">
-          <span id="etiqueta-porcentaje">% en actividades</span>
-          <input name="porcentaje" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej.: 20">
+          <span data-t="campo.nota">Nota</span>
+          <input name="nota" type="text" autocomplete="off" maxlength="20" data-t-placeholder="nota.notaPh">
         </label>
       </div>
-      <p class="ayuda"><strong>Nota:</strong> si aún no la tienes, déjala vacía y saldrá como pendiente.</p>
-      <p class="ayuda"><strong id="nombre-ayuda-porcentaje">% en actividades:</strong><span id="ayuda-porcentaje"></span></p>
+      <p class="ayuda" data-t-html="nota.ayuda"></p>
 
       <div class="campos-fila">
         <label class="campo">
-          <span>Fecha <em>(opcional)</em></span>
+          <span><span data-t="campo.fecha">Fecha</span> <em data-t="opcionalParen">(opcional)</em></span>
           <input name="fecha" type="date">
         </label>
         <label class="campo">
-          <span>Recuperación de <em>(opcional)</em></span>
+          <span><span data-t="campo.recuperacion">Recuperación de</span> <em data-t="opcionalParen">(opcional)</em></span>
           <select name="recuperaDe"></select>
         </label>
       </div>
       <p id="ayuda-recuperacion" class="ayuda" hidden></p>
 
       <label class="campo">
-        <span>Comentario <em>(opcional)</em></span>
+        <span><span data-t="campo.comentario">Comentario</span> <em data-t="opcionalParen">(opcional)</em></span>
         <input name="comentario" type="text" autocomplete="off">
       </label>
 
       <p id="error-nota" class="error" role="alert"></p>
 
       <div class="dialogo-botones">
-        <button type="button" id="borrar-nota" class="boton boton-peligro">Borrar</button>
-        <button type="button" class="boton" data-cerrar>Cancelar</button>
-        <button type="submit" class="boton boton-primario">Guardar</button>
+        <button type="button" id="borrar-nota" class="boton boton-peligro" data-t="borrar">Borrar</button>
+        <button type="button" class="boton" data-cerrar data-t="cancelar">Cancelar</button>
+        <button type="submit" class="boton boton-primario" data-t="guardar">Guardar</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Formulario: nuevo módulo / editar módulo -->
+  <!-- Formulario: nueva asignatura / editar asignatura -->
   <dialog id="dialogo-modulo" class="dialogo" aria-labelledby="titulo-modulo">
     <form id="form-modulo" novalidate>
-      <h2 id="titulo-modulo">Nuevo módulo</h2>
+      <h2 id="titulo-modulo" data-t="asig.nueva">Nueva asignatura</h2>
 
       <label class="campo">
-        <span>Nombre</span>
-        <input name="nombre" type="text" autocomplete="off" placeholder="Ej.: Bases de dades">
+        <span data-t="campo.nombre">Nombre</span>
+        <input name="nombre" type="text" autocomplete="off" data-t-placeholder="asig.nombrePh">
       </label>
 
       <div class="campos-fila">
         <label class="campo campo-corto">
-          <span>Sigla</span>
-          <input name="sigla" type="text" autocomplete="off" maxlength="6" placeholder="BBDD">
+          <span data-t="campo.abreviatura">Abreviatura</span>
+          <input name="sigla" type="text" autocomplete="off" maxlength="8" data-t-placeholder="asig.abrevPh">
         </label>
         <label class="campo">
-          <span>Curso</span>
+          <span data-t="campo.curso">Curso</span>
           <select name="curso"></select>
         </label>
       </div>
 
-      <p class="subtitulo-campos">Cuánto valen en la nota del módulo</p>
-      <div class="campos-fila">
-        <label class="campo">
-          <span>% exámenes</span>
-          <input name="examenes" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej.: 60">
-        </label>
-        <label class="campo">
-          <span>% actividades</span>
-          <input name="practicas" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej.: 40">
-        </label>
-      </div>
-      <p class="ayuda">Lo publica el profesor (por ejemplo, 60 % exámenes y 40 % actividades). Hace falta para calcular la media del módulo: si aún no lo sabes, déjalo vacío y la media quedará pendiente.</p>
-
-      <label class="campo campo-corto">
-        <span>Horas</span>
-        <input name="horas" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej.: 165">
-      </label>
-      <p class="ayuda">Opcional. Las horas del módulo en el curso. Con las horas de todos los módulos, la media del curso se pondera como la nota final oficial del ciclo.</p>
-
-      <p class="subtitulo-campos">Nota mínima para aprobar <em>(opcional)</em></p>
-      <div class="campos-fila">
-        <label class="campo">
-          <span>En exámenes</span>
-          <input name="minExamenes" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej.: 5">
-        </label>
-        <label class="campo">
-          <span>En actividades</span>
-          <input name="minPracticas" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej.: 4">
-        </label>
-      </div>
-      <p class="ayuda">Si la media de exámenes o de actividades no llega a este mínimo, no se aprueba el módulo aunque la media dé 5 o más.</p>
-
       <p id="error-modulo" class="error" role="alert"></p>
 
       <div class="dialogo-botones">
-        <button type="button" id="borrar-modulo" class="boton boton-peligro">Borrar</button>
-        <button type="button" class="boton" data-cerrar>Cancelar</button>
-        <button type="submit" class="boton boton-primario">Guardar</button>
+        <button type="button" id="borrar-modulo" class="boton boton-peligro" data-t="borrar">Borrar</button>
+        <button type="button" class="boton" data-cerrar data-t="cancelar">Cancelar</button>
+        <button type="submit" class="boton boton-primario" data-t="guardar">Guardar</button>
       </div>
     </form>
   </dialog>
@@ -212,106 +202,115 @@
   <!-- Formulario: nuevo curso / editar curso -->
   <dialog id="dialogo-curso" class="dialogo" aria-labelledby="titulo-curso">
     <form id="form-curso" novalidate>
-      <h2 id="titulo-curso">Nuevo curso</h2>
+      <h2 id="titulo-curso" data-t="curso.nuevo">Nuevo curso</h2>
       <label class="campo">
-        <span>Nombre</span>
-        <input name="nombre" type="text" autocomplete="off" maxlength="30" placeholder="Ej.: 2.º DAW">
+        <span data-t="campo.nombre">Nombre</span>
+        <input name="nombre" type="text" autocomplete="off" maxlength="30" data-t-placeholder="curso.nombrePh">
       </label>
-      <p class="ayuda">Cada curso tiene sus propios módulos. En «Ciclo» se ve la nota de todos los cursos juntos.</p>
+      <p class="ayuda" data-t="curso.ayuda"></p>
       <p id="error-curso" class="error" role="alert"></p>
       <div class="dialogo-botones">
-        <button type="button" id="borrar-curso" class="boton boton-peligro">Borrar</button>
-        <button type="button" class="boton" data-cerrar>Cancelar</button>
-        <button type="submit" class="boton boton-primario">Guardar</button>
+        <button type="button" id="borrar-curso" class="boton boton-peligro" data-t="borrar">Borrar</button>
+        <button type="button" class="boton" data-cerrar data-t="cancelar">Cancelar</button>
+        <button type="submit" class="boton boton-primario" data-t="guardar">Guardar</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Al iniciar sesión en un dispositivo con notas distintas de las de la cuenta -->
+  <dialog id="dialogo-elegir-notas" class="dialogo" aria-labelledby="titulo-elegir-notas">
+    <h2 id="titulo-elegir-notas" data-t="elegir.titulo">¿Qué notas quieres usar?</h2>
+    <p data-t="elegir.texto"></p>
+    <ul class="opciones-notas">
+      <li><strong data-t="elegir.cuenta">En tu cuenta:</strong> <span id="elegir-cuenta"></span></li>
+      <li><strong data-t="elegir.dispositivo">En este dispositivo:</strong> <span id="elegir-dispositivo"></span></li>
+    </ul>
+    <p class="ayuda" data-t="elegir.ayuda"></p>
+    <div class="dialogo-botones dialogo-botones-columna">
+      <button type="button" id="elegir-usar-dispositivo" class="boton" data-t="elegir.usarDispositivo">Usar las de este dispositivo</button>
+      <button type="button" id="elegir-usar-cuenta" class="boton boton-primario" data-t="elegir.usarCuenta">Usar las de mi cuenta</button>
+    </div>
   </dialog>
 
   <!-- Acerca de Cinc -->
   <dialog id="dialogo-acerca" class="dialogo" aria-labelledby="titulo-acerca">
     <h2 id="titulo-acerca">Cinc<span class="punto">.</span></h2>
-    <p class="ayuda">Versión <span id="version"></span></p>
-    <p>Cinc apunta tus notas de clase y calcula las medias de cada módulo, de cada curso y del ciclo.</p>
+    <p class="ayuda"><span data-t="acerca.version">Versión</span> <span id="version"></span></p>
+    <p data-t="acerca.texto"></p>
 
-    <h3 class="dialogo-subtitulo">Tus datos</h3>
-    <p>Se guardan <strong>solo en este dispositivo</strong>, en el navegador. No hay cuentas ni servidor: nadie más los ve. Por eso, si borras los datos del navegador o cambias de móvil, se pierden. Haz una copia de seguridad de vez en cuando desde «Copia».</p>
+    <h3 class="dialogo-subtitulo" data-t="acerca.datosTitulo">Tus datos</h3>
+    <p data-t="acerca.datosTexto"></p>
 
-    <h3 class="dialogo-subtitulo">Cómo se calculan las medias</h3>
-    <ul class="lista-acerca">
-      <li>Cada módulo necesita su reparto: cuánto valen los exámenes y cuánto las actividades. Sin él, su media queda pendiente.</li>
-      <li>Dentro de los exámenes o de las actividades, cada nota puede tener su porcentaje. Si ninguna lo tiene, todas valen lo mismo.</li>
-      <li>Las notas pendientes no cuentan: la media se calcula en proporción con lo que ya hay.</li>
-      <li>La media del curso y la del ciclo se ponderan por las horas de cada módulo, como la nota final oficial en Catalunya.</li>
-    </ul>
-    <p><a href="pruebas.html" target="_blank" rel="noopener">Comprobar los cálculos</a> (página de pruebas automáticas).</p>
+    <p data-t-html="acerca.pruebas"></p>
 
     <div class="dialogo-botones">
-      <button type="button" class="boton" data-cerrar>Cerrar</button>
+      <button type="button" class="boton" data-cerrar data-t="cerrar">Cerrar</button>
     </div>
   </dialog>
 
   <!-- Sincronización con la cuenta de Google -->
   <dialog id="dialogo-sync" class="dialogo" aria-labelledby="titulo-sync">
-    <h2 id="titulo-sync">Sincronizar</h2>
+    <h2 id="titulo-sync" data-t="boton.sync">Sincronizar</h2>
 
     <div id="sync-fuera">
-      <p>Inicia sesión con tu cuenta de Google en todos tus dispositivos y tus notas se sincronizarán solas: lo que cambies en uno aparece en los demás.</p>
-      <p class="ayuda">Sin iniciar sesión, Cinc sigue funcionando como siempre, solo en este dispositivo. Solo tú puedes ver tus notas.</p>
+      <p data-t="sync.texto"></p>
+      <p class="ayuda" data-t="sync.ayuda"></p>
       <div class="copia-botones">
-        <button type="button" id="boton-entrar" class="boton boton-primario">Iniciar sesión con Google</button>
+        <button type="button" id="boton-entrar" class="boton boton-primario" data-t="sync.entrar">Iniciar sesión con Google</button>
       </div>
     </div>
 
     <div id="sync-dentro" hidden>
-      <p>Sesión iniciada como <strong id="sync-cuenta"></strong>.</p>
+      <p><span data-t="sync.sesion">Sesión iniciada como</span> <strong id="sync-cuenta"></strong>.</p>
       <p id="sync-estado" class="ayuda"></p>
       <div class="copia-botones">
-        <button type="button" id="boton-salir" class="boton">Cerrar sesión</button>
+        <button type="button" id="boton-salir" class="boton" data-t="sync.salir">Cerrar sesión</button>
       </div>
-      <p class="ayuda">Al cerrar sesión, las notas se quedan en este dispositivo, pero dejan de sincronizarse.</p>
+      <p class="ayuda" data-t="sync.salirAyuda"></p>
     </div>
 
     <p id="error-sync" class="error" role="alert"></p>
 
     <div class="dialogo-botones">
-      <button type="button" class="boton" data-cerrar>Cerrar</button>
+      <button type="button" class="boton" data-cerrar data-t="cerrar">Cerrar</button>
     </div>
   </dialog>
 
   <!-- Copia de seguridad -->
   <dialog id="dialogo-copia" class="dialogo" aria-labelledby="titulo-copia">
-    <h2 id="titulo-copia">Copia de seguridad</h2>
-    <p>Tus notas se guardan solo en este dispositivo. Descarga una copia para no perderlas o para pasarlas a otro dispositivo.</p>
-    <p class="ayuda">Última copia: <strong id="ultima-copia">nunca</strong></p>
+    <h2 id="titulo-copia" data-t="copia.titulo">Copia de seguridad</h2>
+    <p data-t="copia.texto"></p>
+    <p class="ayuda"><span data-t="copia.ultima">Última copia:</span> <strong id="ultima-copia"></strong></p>
 
     <div class="copia-botones">
-      <button type="button" id="boton-compartir-copia" class="boton boton-primario" hidden>Compartir copia…</button>
-      <button type="button" id="boton-exportar" class="boton boton-primario">Descargar copia</button>
-      <button type="button" class="boton" data-accion="importar">Cargar una copia…</button>
+      <button type="button" id="boton-compartir-copia" class="boton boton-primario" data-t="copia.compartir" hidden>Compartir copia…</button>
+      <button type="button" id="boton-exportar" class="boton boton-primario" data-t="copia.descargar">Descargar copia</button>
+      <button type="button" class="boton" data-accion="importar" data-t="copia.cargar">Cargar una copia…</button>
     </div>
-    <p class="ayuda">Una copia de seguridad sustituye los módulos y notas de este dispositivo. Un archivo de módulos compartidos solo añade o actualiza módulos.</p>
+    <p class="ayuda" data-t="copia.ayuda"></p>
 
-    <h3 class="dialogo-subtitulo">Compartir módulos</h3>
-    <p>Descarga solo tus módulos (nombre, sigla, reparto, horas y notas mínimas), <strong>sin ninguna nota</strong>. Quien lo cargue con «Cargar una copia…» tendrá el curso preparado y sus notas no se tocan.</p>
+    <h3 class="dialogo-subtitulo" data-t="copia.compartirTitulo">Compartir asignaturas</h3>
+    <p data-t-html="copia.compartirTexto"></p>
     <div class="copia-botones">
-      <button type="button" id="boton-compartir" class="boton">Descargar módulos sin notas</button>
+      <button type="button" id="boton-compartir" class="boton" data-t="copia.compartirBoton">Descargar asignaturas sin notas</button>
     </div>
 
     <p id="error-copia" class="error" role="alert"></p>
 
     <div class="dialogo-botones">
-      <button type="button" class="boton" data-cerrar>Cerrar</button>
+      <button type="button" class="boton" data-cerrar data-t="cerrar">Cerrar</button>
     </div>
   </dialog>
 
   <!-- Aviso con «Deshacer» después de borrar -->
   <div id="deshacer" class="deshacer" role="status" hidden>
     <span id="deshacer-texto"></span>
-    <button type="button" id="boton-deshacer" class="boton">Deshacer</button>
+    <button type="button" id="boton-deshacer" class="boton" data-t="deshacer">Deshacer</button>
   </div>
 
   <input type="file" id="archivo-copia" accept=".json,application/json" hidden>
 
+  <script src="textos.js"></script>
   <script src="calculos.js"></script>
   <script src="app.js"></script>
   <!-- Sincronización con la cuenta de Google (Firebase). Va aparte: si no hay

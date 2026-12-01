@@ -1,12 +1,13 @@
 // Service worker de Cinc: guarda los archivos de la página para que
 // abra aunque no haya conexión.
 
-const CACHE = 'cinc-v35';
+const CACHE = 'cinc-v41';
 
 const ARCHIVOS = [
   './',
   'index.html',
   'styles.css',
+  'textos.js',
   'calculos.js',
   'app.js',
   'sync.js',

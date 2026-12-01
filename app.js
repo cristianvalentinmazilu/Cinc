@@ -1,40 +1,27 @@
 // ============================================================
-//  Cinc — guarda las notas en el dispositivo y calcula las medias
+//  Cinc — guarda las notas en el dispositivo y pinta la página
+//  (los textos salen de textos.js con t('clave'))
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '2.2';
+const VERSION = '4.1';
 
 // Dónde se guardan los datos (localStorage del navegador)
 const CLAVE = 'cinc-datos';
 
-// Plantilla para 1.º de DAW. «reparto» solo en los módulos con reparto
-// oficial publicado (% de exámenes y % de actividades).
-const PLANTILLA_DAW1 = [
-  { nombre: 'Programació + Entorns de desenvolupament', sigla: 'PRG', reparto: null },
-  { nombre: "Disseny d'interfícies web", sigla: 'DIW', reparto: { examenes: 60, practicas: 40 } },
-  { nombre: 'Bases de dades', sigla: 'BBDD', reparto: null },
-  { nombre: 'Llenguatges de marques', sigla: 'LMSGI', reparto: null },
-  { nombre: 'Sistemes informàtics', sigla: 'SI', reparto: { examenes: 50, practicas: 50 } },
-  { nombre: "Desplegament d'aplicacions web", sigla: 'DAW', reparto: null },
-  { nombre: 'Digitalització aplicada als sectors productius', sigla: 'DIG', reparto: { examenes: 35, practicas: 45 } },
-  { nombre: "Itinerari Personal per l'Ocupabilitat I", sigla: 'IPO', reparto: null },
-  { nombre: 'Noves Tecnologies', sigla: 'NT', reparto: { examenes: 40, practicas: 60 } }
-];
-
 // datos = { cursos: [{ id, nombre }], cursoActual: id del curso o «ciclo»,
-//           modulos: [{ id, cursoId, nombre, sigla, reparto, horas, minimos }],
-//           horas: horas del módulo, para ponderar la media del curso (null = sin indicar)
-//           minimos: { examenes, practicas } nota mínima de cada media (null = sin mínimo)
-//           notas: [{ id, moduloId, actividad, tipo, nota, porcentaje, comentario }],
-//           porcentaje: lo que vale la nota dentro de exámenes o actividades (null = sin indicar)
+//           modulos: [{ id, cursoId, nombre, sigla }]   ← asignaturas (nombre y abreviatura)
+//           notas: [{ id, moduloId, actividad, tipo, nota, comentario }],
+//           nota: texto libre («8,5», «B+», «Apto»), un número (copias antiguas) o null
+//           (las copias de versiones anteriores pueden traer reparto, horas, mínimos
+//           y porcentajes: se guardan tal cual pero ya no se usan)
 //           fecha: «2026-11-04» o null · recuperaDe: id de la nota que recupera, o null
 //           ultimaCopia: fecha ISO o null }
 let datos = { cursos: [], cursoActual: null, modulos: [], notas: [], ultimaCopia: null };
-const CICLO = 'ciclo';   // valor de «cursoActual» cuando se ve todo el ciclo
-let modulos = [];            // módulos con sus actividades y medias (se calcula)
-let idSeleccionado = null;   // módulo que se ve en el detalle
-let idEditando = null;       // nota o módulo abierto en un formulario (null = nuevo)
+const CICLO = 'ciclo';   // valor de «cursoActual» en la vista «Todos»
+let modulos = [];            // asignaturas con sus notas (se calcula)
+let idSeleccionado = null;   // asignatura que se ve en el detalle
+let idEditando = null;       // nota o asignatura abierta en un formulario (null = nueva)
 
 
 // ---------- Utilidades ----------
@@ -55,7 +42,7 @@ function formatearFecha(iso) {
   const fecha = new Date(a, m - 1, d);
   const opciones = { day: 'numeric', month: 'short' };
   if (a !== new Date().getFullYear()) opciones.year = 'numeric';
-  return fecha.toLocaleDateString('es-ES', opciones).replace('.', '');
+  return fecha.toLocaleDateString(locale(), opciones).replace('.', '');
 }
 
 // Días que faltan hasta una fecha: «hoy», «mañana», «en 5 días»
@@ -63,9 +50,9 @@ function cuandoEs(iso) {
   const [a, m, d] = iso.split('-').map(Number);
   const [ah, mh, dh] = hoyISO().split('-').map(Number);
   const dias = Math.round((new Date(a, m - 1, d) - new Date(ah, mh - 1, dh)) / 86400000);
-  if (dias === 0) return 'hoy';
-  if (dias === 1) return 'mañana';
-  return `en ${dias} días`;
+  if (dias === 0) return t('cuando.hoy');
+  if (dias === 1) return t('cuando.manana');
+  return t('cuando.dias', { n: dias });
 }
 
 // Evita que un texto escrito por el usuario se interprete como HTML
@@ -86,7 +73,7 @@ function guardar(avisar = true) {
   try {
     localStorage.setItem(CLAVE, JSON.stringify(datos));
   } catch (e) {
-    mostrarAviso('No se han podido guardar los cambios en este dispositivo.', true);
+    mostrarAviso(t('error.guardar'), true);
   }
   // Pide al navegador que no borre los datos aunque necesite espacio
   if (navigator.storage && navigator.storage.persist) {
@@ -124,35 +111,28 @@ function quitarCodigo(nombre) {
   return String(nombre).replace(/\s*\(\d{4}(\s*\+\s*\d{4})*\)\s*$/, '').trim();
 }
 
-// Módulo con todos sus campos (los que falten, vacíos)
+// Asignatura con todos sus campos (los que falten, vacíos)
 function completarModulo(modulo) {
   return {
     ...modulo,
     id: modulo.id || nuevoId(),
-    cursoId: modulo.cursoId ?? null,
-    reparto: modulo.reparto ?? null,
-    horas: modulo.horas ?? null,
-    minimos: {
-      examenes: modulo.minimos?.examenes ?? null,
-      practicas: modulo.minimos?.practicas ?? null
-    }
+    cursoId: modulo.cursoId ?? null
   };
 }
 
 // Pone al día datos guardados con versiones anteriores:
-// «peso» (1 = normal) pasó a ser «porcentaje», y el tipo «Práctica» ahora es «Actividad»
+// sin «peso», el tipo «Práctica» ahora es «Actividad» y una nota vacía es null
 function completarNotas(objeto) {
   objeto.modulos = objeto.modulos.map(completarModulo);
 
   // Cursos: las versiones anteriores no tenían; todo va a un primer curso
   if (!Array.isArray(objeto.cursos) || objeto.cursos.length === 0) {
-    const esDAW = objeto.modulos.some(m => PLANTILLA_DAW1.some(p => p.sigla === m.sigla));
-    objeto.cursos = [{ id: nuevoId(), nombre: esDAW ? '1.º DAW' : 'Mi curso' }];
+    objeto.cursos = [{ id: nuevoId(), nombre: t('curso.porDefecto') }];
   }
   for (const m of objeto.modulos) {
     if (!objeto.cursos.some(c => c.id === m.cursoId)) m.cursoId = objeto.cursos[0].id;
   }
-  // Una sola vez: los nombres de los módulos pierden el código oficial del final.
+  // Una sola vez: los nombres de las asignaturas pierden el código oficial del final.
   // Después se respeta lo que escriba cada persona.
   if (!objeto.nombresSinCodigo) {
     for (const m of objeto.modulos) m.nombre = quitarCodigo(m.nombre) || m.nombre;
@@ -164,11 +144,11 @@ function completarNotas(objeto) {
   }
 
   for (const nota of objeto.notas) {
-    if (nota.porcentaje === undefined) nota.porcentaje = null;
     if (nota.fecha === undefined) nota.fecha = null;
     if (nota.recuperaDe === undefined) nota.recuperaDe = null;
     delete nota.peso;
     if (nota.tipo !== 'Examen') nota.tipo = 'Actividad';
+    if (nota.nota === undefined || (typeof nota.nota === 'string' && nota.nota.trim() === '')) nota.nota = null;
   }
   return objeto;
 }
@@ -182,16 +162,16 @@ function cargarDatos() {
 }
 
 
-// ---------- Cálculos (las funciones de las medias están en calculos.js) ----------
+// ---------- Asignaturas con sus notas ----------
 
-// Junta cada módulo con sus notas y calcula las medias
+// Junta cada asignatura con sus notas y enlaza las recuperaciones
 function calcularTodo() {
   modulos = datos.modulos.map(m => ({
     ...m,
-    // Copias: el cálculo añade el peso y no debe tocar los datos guardados
+    // Copias: aplicarRecuperaciones añade datos que no se guardan
     actividades: datos.notas.filter(n => n.moduloId === m.id).map(n => ({ ...n }))
   }));
-  modulos.forEach(calcularModulo);
+  modulos.forEach(m => aplicarRecuperaciones(m.actividades));
 }
 
 // ---------- Cursos ----------
@@ -200,152 +180,132 @@ function enCiclo() {
   return datos.cursoActual === CICLO;
 }
 
-// Curso que se está viendo (en la vista «Ciclo», el primero)
+// Curso que se está viendo (en la vista «Todos», el primero)
 function cursoActivo() {
   return datos.cursos.find(c => c.id === datos.cursoActual) || datos.cursos[0];
 }
 
-// Módulos del curso que se está viendo (en «Ciclo», todos)
+// Asignaturas del curso que se está viendo (en «Todos», todas)
 function modulosVisibles() {
   return enCiclo() ? modulos : modulos.filter(m => m.cursoId === cursoActivo().id);
 }
 
 
-// ---------- Textos de las medias ----------
-
-// «sobre el 50 %» debajo de una media que aún no tiene todas sus notas
-function textoEvaluado(evaluado) {
-  if (evaluado === null || evaluado === 0 || evaluado >= 100) return '';
-  return `<span class="sobre">sobre el ${formatoPorcentaje.format(evaluado)} % evaluado</span>`;
-}
-
-// «5 en exámenes · 4 en actividades» (vacío si el módulo no tiene mínimos)
-function textoMinimos(minimos) {
-  if (!minimos) return '';
-  const partes = [];
-  if (minimos.examenes !== null) partes.push(`${formatoPorcentaje.format(minimos.examenes)} en exámenes`);
-  if (minimos.practicas !== null) partes.push(`${formatoPorcentaje.format(minimos.practicas)} en actividades`);
-  return partes.join(' · ');
-}
-
-// Reparto oficial: una barra partida en exámenes y actividades, con su leyenda
-function htmlReparto(reparto) {
-  if (!reparto) {
-    return '<dd class="texto color-sin">Sin indicar</dd>';
-  }
-  const { examenes, practicas } = reparto;
-  const resto = 100 - examenes - practicas;
-
-  return `<dd class="reparto">
-      <div class="reparto-barra" aria-hidden="true">
-        <span class="tramo tramo-examenes" style="width: ${examenes}%"></span>
-        <span class="tramo tramo-practicas" style="width: ${practicas}%"></span>
-      </div>
-      <div class="reparto-leyenda">
-        <span><i class="marca marca-examenes"></i>Exámenes <strong class="num">${examenes} %</strong></span>
-        <span><i class="marca marca-practicas"></i>Actividades <strong class="num">${practicas} %</strong></span>
-        ${resto > 0 ? `<span class="reparto-resto">${resto} % aún no cuenta</span>` : ''}
-      </div>
-    </dd>`;
-}
-
-
 // ---------- Pintar la página ----------
 
-// «color» permite forzar el color (por ejemplo, rojo si no llega al mínimo)
-function barra(nota, color = nivel(nota)) {
-  const ancho = nota === null ? 0 : Math.min(Math.max(nota, 0), 10) * 10;
-  return `<div class="barra" aria-hidden="true">
-            <div class="barra-relleno ${color}" style="width: ${ancho}%"></div>
-          </div>`;
-}
-
+// Debajo del título, siempre el lema
 function pintarResumen() {
-  const resumen = document.getElementById('resumen');
-  const visibles = modulosVisibles();
-  const curso = mediaDelCurso(visibles);
-  const notas = visibles.reduce((total, m) => total + m.numNotas, 0);
-  const conNota = visibles.filter(m => m.media !== null).length;
-  const ciclo = enCiclo();
-
-  if (visibles.length === 0) {
-    resumen.textContent = 'Tus notas, siempre a mano.';
-  } else if (notas === 0) {
-    resumen.textContent = 'Aún no hay notas. Pulsa «+ Añadir nota» para añadir la primera.';
-  } else if (conNota === 0) {
-    resumen.innerHTML =
-      `Tienes <strong class="num">${notas}</strong> ${notas === 1 ? 'nota puesta' : 'notas puestas'}, ` +
-      'pero aún no se puede calcular ninguna media. Toca un módulo para ver qué falta.';
-  } else {
-    // Lista «PRG, BBDD y DIG»
-    const lista = siglas => siglas.length === 1
-      ? siglas[0]
-      : siglas.slice(0, -1).join(', ') + ' y ' + siglas[siglas.length - 1];
-    let tipoMedia = curso.ponderada
-      ? '<span class="resumen-nota">Ponderada por las horas de cada módulo, como la nota final oficial del ciclo.</span>'
-      : `<span class="resumen-nota">Es una media simple. Para ponderarla por horas, como la nota oficial, ` +
-        `indica las horas de ${escapar(lista(curso.sinHoras))}.</span>`;
-    if (ciclo) {
-      tipoMedia += '<span class="resumen-nota">Para aprobar el ciclo hay que aprobar todos sus módulos.</span>';
-    }
-
-    const titulo = ciclo ? 'Nota del ciclo' : `Media de ${escapar(cursoActivo().nombre)}`;
-    const cursos = ciclo ? ` de <strong class="num">${datos.cursos.length}</strong> cursos` : '';
-    resumen.innerHTML =
-      `${titulo} <strong class="num">${formatear(curso.media)}</strong> con ` +
-      `<strong class="num">${notas}</strong> ${notas === 1 ? 'nota puesta' : 'notas puestas'} en ` +
-      `<strong class="num">${conNota}</strong> ${conNota === 1 ? 'módulo' : 'módulos'}${cursos}. ` +
-      (ciclo ? 'Toca un curso para ver sus módulos.' : 'Toca un módulo para ver todas sus notas.') + tipoMedia;
-  }
+  document.getElementById('resumen').textContent = t('lema');
 }
 
-function pintarTarjetas() {
+// Orden de las notas que ya tienen nota: 1) las que no tienen fecha;
+// 2) las que tienen fecha, de la más antigua a la más nueva.
+// Si empatan, en el orden en que se añadieron.
+function ordenarNotas(notas) {
+  const grupo = a => a.fecha ? 1 : (a.nota !== null ? 0 : 2);
+  return notas
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => grupo(x.a) - grupo(y.a) || (x.a.fecha || '').localeCompare(y.a.fecha || '') || x.i - y.i)
+    .map(x => x.a);
+}
+
+// Las que aún no tienen nota: primero las que tienen fecha (la más cercana
+// primero) y después las que no tienen fecha, en el orden en que se añadieron
+function ordenarPorLlegar(notas) {
+  return notas
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => (x.a.fecha ? 0 : 1) - (y.a.fecha ? 0 : 1) || (x.a.fecha || '').localeCompare(y.a.fecha || '') || x.i - y.i)
+    .map(x => x.a);
+}
+
+// ¿Se ve la pantalla estrecha (móvil)? Ahí la lista y el detalle van por separado
+const pantallaEstrecha = window.matchMedia('(max-width: 899px)');
+let detalleAbierto = false;   // en el móvil: se está viendo el detalle (no la lista)
+
+// Lista de asignaturas del curso: abreviatura, nombre y cuántas notas tiene
+function pintarLista() {
   const contenedor = document.getElementById('modulos');
   contenedor.innerHTML = '';
 
   for (const m of modulosVisibles()) {
+    const puestas = m.actividades.filter(a => a.nota !== null).length;
+    const porLlegar = m.actividades.length - puestas;
     const boton = document.createElement('button');
     boton.type = 'button';
-    boton.className = 'tarjeta';
+    boton.className = 'asig';
     boton.dataset.id = m.id;
     boton.draggable = true;   // se puede arrastrar para cambiar el orden
-    if (m.id === idSeleccionado) boton.classList.add('seleccionada');
-    boton.setAttribute('aria-pressed', m.id === idSeleccionado);
-
-    const bajoMinimo = m.bajoMinimo.length > 0;
-    const color = bajoMinimo ? 'baja' : nivel(m.media);
-    const media = m.media === null
-      ? `<div class="media-grande sin-nota color-sin">${m.pendiente ? 'Pendiente' : 'Sin nota'}</div>`
-      : `<div class="media-grande num color-${color}">${formatear(m.media)}</div>`;
-
-    let pastilla = valoracion(m.media);
-    if (m.pendiente) pastilla = 'Pendiente';
-    if (bajoMinimo) pastilla = 'Bajo el mínimo';
+    const elegida = m.id === idSeleccionado;
+    if (elegida) boton.classList.add('seleccionada');
+    boton.setAttribute('aria-current', elegida ? 'true' : 'false');
 
     boton.innerHTML = `
-      <div class="tarjeta-arriba">
-        <span class="sigla">${escapar(m.sigla)}</span>
-        <span class="pastilla ${bajoMinimo ? 'baja' : nivel(m.media)}">${pastilla}</span>
-      </div>
-      <div class="nombre-modulo">${escapar(m.nombre)}</div>
-      ${media}
-      ${barra(m.media, color)}`;
+      <span class="asig-abrev">${escapar(m.sigla)}</span>
+      <span class="asig-texto">
+        <span class="asig-nombre">${escapar(m.nombre)}</span>
+        <span class="asig-cuenta">${t('asig.cuenta', { notas: puestas, porLlegar })}</span>
+      </span>
+      <span class="asig-flecha" aria-hidden="true">›</span>`;
 
     contenedor.appendChild(boton);
   }
 
-  // Tarjeta para crear un módulo nuevo
+  // Botón para crear una asignatura nueva
   const nueva = document.createElement('button');
   nueva.type = 'button';
-  nueva.className = 'tarjeta tarjeta-nueva';
+  nueva.className = 'asig asig-nueva';
   nueva.dataset.accion = 'nuevo-modulo';
-  nueva.innerHTML = '<span class="mas" aria-hidden="true">+</span> Módulo';
+  nueva.innerHTML = `<span class="asig-abrev" aria-hidden="true">+</span> ${t('tarjeta.nueva')}`;
   contenedor.appendChild(nueva);
+}
+
+// «4» y «dic» para la cajita de fecha de una nota (con el año si no es este)
+function partesFecha(iso) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const fecha = new Date(a, m - 1, d);
+  let mes = fecha.toLocaleDateString(locale(), { month: 'short' }).replace('.', '');
+  if (a !== new Date().getFullYear()) mes += ` ${a}`;
+  return { dia: d, mes };
+}
+
+// Una nota como fila: fecha a la izquierda, nombre y detalles en medio y la nota a la derecha
+function htmlFilaNota(a) {
+  const fecha = a.fecha
+    ? (({ dia, mes }) => `<span class="fecha-caja"><span class="fecha-dia">${dia}</span><span class="fecha-mes">${escapar(mes)}</span></span>`)(partesFecha(a.fecha))
+    : `<span class="fecha-caja sin-fecha" title="${t('fila.sinFecha')}"><span class="fecha-dia">—</span></span>`;
+
+  const meta = [t('tipo.' + a.tipo)];
+  if (a.nota === null && a.fecha && a.fecha >= hoyISO()) meta.push(cuandoEs(a.fecha));
+  if (a.esRecuperacion) meta.push(t('detalle.recuperacionDe', { nombre: a.nombreOriginal }));
+  if (a.recuperadaCon) meta.push(t('detalle.recuperadaCon', { nombre: a.recuperadaCon }));
+  if (a.comentario) meta.push(a.comentario);
+
+  return `
+    <li>
+      <button type="button" class="fila-nota ${a.nota === null ? 'sin-nota' : ''} ${a.recuperadaCon ? 'recuperada' : ''}"
+              data-id="${a.id}" title="${t('detalle.editarNota')}">
+        ${fecha}
+        <span class="fila-texto">
+          <span class="fila-nombre">${escapar(a.actividad)}</span>
+          <span class="fila-meta"><span class="${a.tipo === 'Examen' ? 'examen' : ''}">${escapar(meta[0])}</span>${meta.slice(1).map(x => ` · ${escapar(x)}`).join('')}</span>
+        </span>
+        <span class="fila-valor ${a.recuperadaCon ? 'tachada' : ''}">${escapar(textoNota(a.nota))}</span>
+      </button>
+    </li>`;
+}
+
+function htmlGrupoNotas(titulo, notas) {
+  if (notas.length === 0) return '';
+  return `
+    <h3 class="grupo-titulo">${titulo} <span class="grupo-cuenta">${notas.length}</span></h3>
+    <ul class="lista-notas">${notas.map(htmlFilaNota).join('')}</ul>`;
 }
 
 function pintarDetalle() {
   const detalle = document.getElementById('detalle');
   const m = modulos.find(x => x.id === idSeleccionado);
+  if (!m) detalleAbierto = false;   // la asignatura se ha borrado o se ha cambiado de curso
+  document.body.classList.toggle('ver-detalle', detalleAbierto && pantallaEstrecha.matches);
 
   if (!m) {
     detalle.hidden = true;
@@ -353,165 +313,66 @@ function pintarDetalle() {
   }
   detalle.hidden = false;
 
-  // Orden: 1) las que ya tienen nota pero no fecha; 2) las que tienen fecha, de la más
-  // antigua a la más nueva; 3) las que no tienen ni nota ni fecha. Si empatan, en el orden en que se añadieron.
-  const grupo = a => a.fecha ? 1 : (a.nota !== null ? 0 : 2);
-  const ordenadas = m.actividades
-    .map((a, i) => ({ a, i }))
-    .sort((x, y) => grupo(x.a) - grupo(y.a) || (x.a.fecha || '').localeCompare(y.a.fecha || '') || x.i - y.i)
-    .map(x => x.a);
+  const porLlegar = ordenarPorLlegar(m.actividades.filter(a => a.nota === null));
+  const conNota = ordenarNotas(m.actividades.filter(a => a.nota !== null));
 
-  const filas = ordenadas.map(a => {
-    // Una nota no cuenta si aún no está puesta, si le falta el porcentaje o si ya está recuperada
-    const noCuenta = a.nota === null || a.faltaPorcentaje || a.ceroPorCiento || a.recuperadaCon;
-    let porcentaje = '';
-    if (a.porcentaje !== null) {
-      porcentaje = `<span class="porcentaje">${formatoPorcentaje.format(a.porcentaje)} %</span>`;
-    } else if (a.faltaPorcentaje) {
-      porcentaje = '<span class="porcentaje falta">Falta el %</span>';
-    }
-
-    let estado = a.comentario;
-    if (a.recuperadaCon) estado = `Recuperada con «${a.recuperadaCon}»` + (a.comentario ? ` · ${a.comentario}` : '');
-    else if (!estado && a.nota === null) estado = 'Pendiente';
-    else if (!estado && a.faltaPorcentaje) estado = 'No cuenta en la media hasta que tenga porcentaje';
-    else if (!estado && a.ceroPorCiento) estado = 'Vale 0 %: no cuenta en la media';
-
-    const detalles = [];
-    if (a.fecha) detalles.push(formatearFecha(a.fecha));
-    if (a.esRecuperacion) detalles.push(`Recuperación de «${a.nombreOriginal}»`);
-
-    return `
-    <tr class="fila-nota ${noCuenta ? 'pendiente' : ''}" data-id="${a.id}" tabindex="0"
-        title="Editar esta nota">
-      <td>
-        ${escapar(a.actividad)}
-        ${detalles.length > 0 ? `<span class="detalle-nota">${escapar(detalles.join(' · '))}</span>` : ''}
-        ${estado ? `<span class="estado-movil">${escapar(estado)}</span>` : ''}
-      </td>
-      <td>
-        <span class="${a.tipo === 'Examen' ? 'examen' : ''}">${escapar(a.tipo)}</span>
-        ${porcentaje}
-      </td>
-      <td>
-        <div class="celda-nota">
-          <span class="num ${a.nota === null ? '' : 'color-' + nivel(a.nota)} ${a.recuperadaCon ? 'tachada' : ''}">${formatear(a.nota)}</span>
-          ${barra(a.nota)}
-        </div>
-      </td>
-      <td class="col-comentario comentario">${escapar(estado)}</td>
-    </tr>`;
-  }).join('');
-
-  // Posición del módulo en la lista, para desactivar las flechas en los extremos
+  // Posición de la asignatura en la lista, para desactivar las flechas en los extremos
   const visibles = modulosVisibles();
   const posicion = visibles.findIndex(x => x.id === m.id);
 
   detalle.innerHTML = `
+    <button type="button" class="boton-volver" data-accion="volver">
+      <span aria-hidden="true">←</span> ${t('detalle.volver')}
+    </button>
     <div class="detalle-cabecera">
-      <h2>${escapar(m.nombre)}</h2>
+      <div class="detalle-titulo">
+        <span class="sigla">${escapar(m.sigla)}</span>
+        <h2>${escapar(m.nombre)}</h2>
+      </div>
       <div class="detalle-botones">
-        <button type="button" class="boton boton-icono" data-accion="modulo-anterior"
-                aria-label="Ver el módulo anterior" title="Módulo anterior"
+        <button type="button" class="boton boton-icono solo-ancho" data-accion="modulo-anterior"
+                aria-label="${t('detalle.anterior')}" title="${t('detalle.anteriorCorto')}"
                 ${posicion === 0 ? 'disabled' : ''}>←</button>
-        <button type="button" class="boton boton-icono" data-accion="modulo-siguiente"
-                aria-label="Ver el módulo siguiente" title="Módulo siguiente"
+        <button type="button" class="boton boton-icono solo-ancho" data-accion="modulo-siguiente"
+                aria-label="${t('detalle.siguiente')}" title="${t('detalle.siguienteCorto')}"
                 ${posicion === visibles.length - 1 ? 'disabled' : ''}>→</button>
-        <button type="button" class="boton" data-accion="editar-modulo">Editar módulo</button>
+        <button type="button" class="boton" data-accion="editar-modulo">${t('detalle.editar')}</button>
       </div>
     </div>
-    <dl class="datos">
-      <div class="dato">
-        <dt>Media del módulo</dt>
-        <dd class="num color-${m.bajoMinimo.length > 0 ? 'baja' : nivel(m.media)}">${m.pendiente ? 'Pendiente' : formatear(m.media)}${textoEvaluado(m.evaluadoModulo)}</dd>
-      </div>
-      <div class="dato">
-        <dt>Media de exámenes</dt>
-        <dd class="num">${formatear(m.mediaExamenes)}${textoEvaluado(m.evaluadoExamenes)}</dd>
-      </div>
-      <div class="dato">
-        <dt>Media de actividades</dt>
-        <dd class="num">${formatear(m.mediaPracticas)}${textoEvaluado(m.evaluadoPracticas)}</dd>
-      </div>
-      <div class="dato dato-reparto">
-        <dt>Reparto del módulo</dt>
-        ${htmlReparto(m.reparto)}
-      </div>
-      <div class="dato">
-        <dt>Horas</dt>
-        <dd class="texto ${m.horas ? 'num' : 'color-sin'}">${m.horas ? `${m.horas} h` : 'Sin indicar'}</dd>
-      </div>
-      <div class="dato">
-        <dt>Nota mínima</dt>
-        <dd class="texto ${textoMinimos(m.minimos) ? '' : 'color-sin'}">${textoMinimos(m.minimos) || 'Sin mínimo'}</dd>
-      </div>
-    </dl>
-    ${m.bajoMinimo.length > 0 ? `<p class="aviso aviso-modulo error">
-        <strong>No apruebas el módulo${m.media !== null ? ` aunque la media dé ${formatear(m.media)}` : ''}:</strong>
-        ${escapar(m.bajoMinimo.join(' y '))}.</p>` : ''}
-    ${m.pendiente ? `<div class="aviso aviso-modulo aviso-con-boton">
-        <p><strong>Pendiente:</strong> la nota media se calculará cuando se indique cuánto valen los exámenes y cuánto las actividades en este módulo.</p>
-        <button type="button" class="boton" data-accion="editar-modulo">Indicar porcentajes</button>
-      </div>` : ''}
-    ${m.sinPorcentaje > 0
-      ? `<p class="aviso aviso-modulo">${m.sinPorcentaje === 1 ? 'Una nota puesta aún no cuenta en la media porque le falta' : `${m.sinPorcentaje} notas puestas aún no cuentan en la media porque les falta`} el porcentaje.</p>`
-      : ''}
-    ${m.provisional ? `<p class="aviso aviso-modulo">${escapar(m.provisional)}</p>` : ''}
-    ${m.avisos.map(aviso => `<p class="aviso aviso-modulo">${escapar(aviso)}</p>`).join('')}
-    ${htmlNecesito(m)}
-    <table class="tabla">
-      <thead>
-        <tr>
-          <th>Nombre</th>
-          <th>Tipo</th>
-          <th>Nota</th>
-          <th class="col-comentario">Estado / comentario</th>
-        </tr>
-      </thead>
-      <tbody>${filas || '<tr><td colspan="4" class="vacio">Aún no hay notas en este módulo.</td></tr>'}</tbody>
-    </table>
+    ${htmlGrupoNotas(t('grupo.porLlegar'), porLlegar)}
+    ${htmlGrupoNotas(t('grupo.conNota'), conNota)}
+    ${m.actividades.length === 0 ? `<p class="detalle-vacio">${t('detalle.vacio')}</p>` : ''}
     <button type="button" class="boton boton-primario anadir-en-modulo" data-accion="nueva-nota-modulo">
-      + Añadir nota de ${escapar(m.sigla)}
+      ${t('detalle.anadir', { abrev: escapar(m.sigla) })}
     </button>`;
 }
 
-// Recuadro «¿Cuánto necesito?» de un módulo
-let objetivo = 5;
-
-function htmlNecesito(m) {
-  const resultado = cuantoNecesito(m, objetivo);
-  // Sin reparto ya hay un aviso; sin nada pendiente no hace falta
-  if (resultado.tipo === 'sin-reparto' || resultado.tipo === 'nada-pendiente') return '';
-
-  const lista = notas => notas.map(a => `«${a.actividad}»`).join(', ');
-  let texto;
-  switch (resultado.tipo) {
-    case 'faltan-notas':
-      texto = `Para calcularlo, añade los ${resultado.grupo} del módulo (aunque aún no tengan nota).`;
-      break;
-    case 'necesitas':
-      texto = `Necesitas una media de <strong class="num">${formatear(resultado.nota)}</strong> en lo que queda: ${escapar(lista(resultado.pendientes))}.`;
-      break;
-    case 'asegurado':
-      texto = `Ya lo tienes: llegarías aunque sacaras un 0 en lo que queda (${escapar(lista(resultado.pendientes))}).`;
-      break;
-    case 'imposible':
-      texto = resultado.motivo
-        ? `No es posible: ${escapar(resultado.motivo)}.`
-        : `No es posible: aunque sacaras un 10 en todo lo que queda, no llegarías.`;
-      break;
+// Abre una asignatura. En el móvil, el detalle ocupa la pantalla y el «atrás»
+// del navegador vuelve a la lista.
+function abrirAsignatura(id) {
+  idSeleccionado = id;
+  if (pantallaEstrecha.matches) {
+    if (!detalleAbierto) history.pushState({ cincDetalle: true }, '');
+    detalleAbierto = true;
+    window.scrollTo(0, 0);
   }
-
-  const opciones = [5, 6, 7, 8, 9, 10]
-    .map(n => `<option value="${n}" ${n === objetivo ? 'selected' : ''}>${n}</option>`).join('');
-  return `<div class="necesito">
-      <label class="necesito-pregunta">
-        ¿Cuánto necesito para sacar un
-        <select data-accion="objetivo" aria-label="Nota que quieres sacar">${opciones}</select>?
-      </label>
-      <p>${texto}</p>
-    </div>`;
+  pintarLista();
+  pintarDetalle();
 }
+
+function cerrarAsignatura() {
+  if (history.state && history.state.cincDetalle) history.back();   // el popstate lo cierra
+  else { detalleAbierto = false; pintarDetalle(); }
+}
+
+window.addEventListener('popstate', () => {
+  if (!detalleAbierto) return;
+  detalleAbierto = false;
+  pintarDetalle();
+});
+
+// Al pasar de móvil a ancho (girar la tableta, cambiar el tamaño), se ven las dos columnas
+pantallaEstrecha.addEventListener('change', () => pintarDetalle());
 
 // Notas con fecha de hoy en adelante que aún no tienen nota (de todos los cursos)
 function notasProximas() {
@@ -543,11 +404,11 @@ function archivoCalendario() {
       `DTSTAMP:${ahora}`,
       `DTSTART;VALUE=DATE:${dia(a.fecha)}`,
       `DTEND;VALUE=DATE:${diaSiguiente(a.fecha)}`,
-      `SUMMARY:${textoIcs(`${m.sigla} · ${a.actividad} (${a.tipo.toLowerCase()})`)}`,
-      `DESCRIPTION:${textoIcs(`${m.nombre}. Añadido desde Cinc.`)}`,
+      `SUMMARY:${textoIcs(`${m.sigla} · ${a.actividad} (${t('tipo.' + a.tipo).toLowerCase()})`)}`,
+      `DESCRIPTION:${textoIcs(t('ics.descripcion', { asignatura: m.nombre }))}`,
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${textoIcs(`Mañana: ${m.sigla} · ${a.actividad}`)}`,
+      `DESCRIPTION:${textoIcs(t('ics.aviso', { texto: `${m.sigla} · ${a.actividad}` }))}`,
       'TRIGGER:-PT15H',
       'END:VALARM',
       'END:VEVENT'
@@ -567,7 +428,7 @@ function pintarProximas() {
       <button type="button" class="proxima" data-modulo="${m.id}">
         <span class="proxima-fecha">${escapar(formatearFecha(a.fecha))}</span>
         <span class="proxima-nombre"><strong>${escapar(m.sigla)}</strong> · ${escapar(a.actividad)}
-          <span class="${a.tipo === 'Examen' ? 'examen' : ''}">(${escapar(a.tipo.toLowerCase())})</span></span>
+          <span class="${a.tipo === 'Examen' ? 'examen' : ''}">(${t('tipo.' + a.tipo).toLowerCase()})</span></span>
         <span class="proxima-cuando">${cuandoEs(a.fecha)}</span>
       </button>
     </li>`).join('');
@@ -616,12 +477,12 @@ function pintarTodo() {
     pintarCiclo();
     document.getElementById('detalle').hidden = true;
   } else {
-    pintarTarjetas();
+    pintarLista();
     pintarDetalle();
   }
 }
 
-// Barra de cursos: uno por curso, «Ciclo» (si hay más de uno) y «+ Curso»
+// Barra de cursos: uno por curso, «Todos» (si hay más de uno) y «+ Curso»
 function pintarCursos() {
   const barra = document.getElementById('cursos');
   const botones = datos.cursos.map(c => `
@@ -629,37 +490,33 @@ function pintarCursos() {
             aria-pressed="${c.id === datos.cursoActual}">${escapar(c.nombre)}</button>`);
   if (datos.cursos.length > 1) {
     botones.push(`<button type="button" class="curso ${enCiclo() ? 'activo' : ''}" data-curso="${CICLO}"
-            aria-pressed="${enCiclo()}">Ciclo</button>`);
+            aria-pressed="${enCiclo()}">${t('curso.todos')}</button>`);
   }
-  botones.push('<button type="button" class="curso curso-nuevo" data-accion="nuevo-curso">+ Curso</button>');
+  botones.push(`<button type="button" class="curso curso-nuevo" data-accion="nuevo-curso">${t('curso.nuevoBoton')}</button>`);
   barra.innerHTML = botones.join('');
 }
 
-// Vista «Ciclo»: una tarjeta por curso con su media
+// Vista «Todos»: una tarjeta por curso con las abreviaturas de sus asignaturas
 function pintarCiclo() {
   document.getElementById('lista-cursos').innerHTML = datos.cursos.map(c => {
     const suyos = modulos.filter(m => m.cursoId === c.id);
-    const media = mediaDelCurso(suyos).media;
-    const conMedia = suyos.filter(m => m.media !== null).length;
     return `
       <button type="button" class="tarjeta" data-curso="${c.id}">
         <div class="tarjeta-arriba">
           <span class="sigla">${escapar(c.nombre)}</span>
-          <span class="pastilla ${nivel(media)}">${valoracion(media)}</span>
         </div>
-        <div class="nombre-modulo">${suyos.length} ${suyos.length === 1 ? 'módulo' : 'módulos'}, ${conMedia} con media</div>
-        ${media === null
-          ? '<div class="media-grande sin-nota color-sin">Sin nota</div>'
-          : `<div class="media-grande num color-${nivel(media)}">${formatear(media)}</div>`}
-        ${barra(media)}
+        <div class="nombre-modulo">${t('curso.nAsignaturas', { n: suyos.length })}</div>
+        ${suyos.length > 0
+          ? `<ul class="fichas">${suyos.map(m => `<li class="ficha ficha-sigla">${escapar(m.sigla)}</li>`).join('')}</ul>`
+          : ''}
       </button>`;
   }).join('');
 }
 
 
-// ---------- Orden de los módulos ----------
+// ---------- Orden de las asignaturas ----------
 
-// Las flechas del detalle abren el módulo anterior (-1) o el siguiente (+1)
+// Las flechas del detalle abren la asignatura anterior (-1) o la siguiente (+1)
 function irAModuloVecino(direccion) {
   const visibles = modulosVisibles();
   const posicion = visibles.findIndex(m => m.id === idSeleccionado);
@@ -667,11 +524,11 @@ function irAModuloVecino(direccion) {
   if (!vecino) return;   // ya es el primero o el último
 
   idSeleccionado = vecino.id;
-  pintarTarjetas();
+  pintarLista();
   pintarDetalle();
 }
 
-// Al soltar una tarjeta sobre otra, el módulo arrastrado pasa al sitio de la otra
+// Al soltar una tarjeta sobre otra, la asignatura arrastrada pasa al sitio de la otra
 function moverModuloA(idOrigen, idDestino) {
   if (idOrigen === idDestino) return;
   const origen = datos.modulos.find(m => m.id === idOrigen);
@@ -727,107 +584,75 @@ function abrirNota(idNota, idModulo) {
   idEditando = idNota;
   const nota = datos.notas.find(n => n.id === idNota);
 
-  // Lista de módulos del desplegable
+  // Lista de asignaturas del desplegable
   formNota.modulo.innerHTML = datos.modulos
     .filter(m => m.cursoId === cursoActivo().id || (nota && m.id === nota.moduloId))
     .map(m => `<option value="${m.id}">${escapar(m.sigla)} · ${escapar(m.nombre)}</option>`)
     .join('');
 
-  document.getElementById('titulo-nota').textContent = nota ? 'Editar nota' : 'Nueva nota';
+  document.getElementById('titulo-nota').textContent = nota ? t('nota.editar') : t('nota.nueva');
   formNota.modulo.value = nota ? nota.moduloId : (idModulo || idSeleccionado);
   formNota.actividad.value = nota ? nota.actividad : '';
   formNota.tipo.value = nota ? nota.tipo : 'Actividad';
-  formNota.nota.value = nota && nota.nota !== null ? String(nota.nota).replace('.', ',') : '';
-  formNota.porcentaje.value = nota && nota.porcentaje !== null ? String(nota.porcentaje).replace('.', ',') : '';
+  formNota.nota.value = nota && nota.nota !== null ? textoNota(nota.nota) : '';
   formNota.comentario.value = nota ? nota.comentario : '';
   formNota.fecha.value = nota && nota.fecha ? nota.fecha : '';
   rellenarRecuperaciones(nota ? nota.recuperaDe : null);
   document.getElementById('borrar-nota').hidden = !nota;
   document.getElementById('error-nota').textContent = '';
-  explicarPorcentaje();
 
   dialogoNota.showModal();
   formNota.actividad.focus();
 }
 
-// Desplegable «Recuperación de»: notas del módulo elegido que no son a su vez
+// Desplegable «Recuperación de»: notas de la asignatura elegida que no son a su vez
 // recuperaciones (ni la propia nota)
 function rellenarRecuperaciones(seleccionada) {
   const opciones = datos.notas.filter(n =>
     n.moduloId === formNota.modulo.value && n.id !== idEditando && !n.recuperaDe);
-  formNota.recuperaDe.innerHTML = '<option value="">No</option>' + opciones
+  formNota.recuperaDe.innerHTML = `<option value="">${t('nota.recuperacionNo')}</option>` + opciones
     .map(n => `<option value="${n.id}">${escapar(n.actividad)}</option>`).join('');
   formNota.recuperaDe.value = opciones.some(n => n.id === seleccionada) ? seleccionada : '';
   aplicarRecuperacionEnFormulario();
 }
 
-// Una recuperación usa el tipo y el % de la nota original: se rellenan y no se pueden cambiar
+// Una recuperación usa el tipo de la nota original: se rellena y no se puede cambiar
 function aplicarRecuperacionEnFormulario() {
   const original = datos.notas.find(n => n.id === formNota.recuperaDe.value);
   const ayuda = document.getElementById('ayuda-recuperacion');
   formNota.tipo.disabled = Boolean(original);
-  formNota.porcentaje.disabled = Boolean(original);
 
   if (original) {
     formNota.tipo.value = original.tipo;
-    formNota.porcentaje.value = original.porcentaje !== null ? String(original.porcentaje).replace('.', ',') : '';
-    ayuda.textContent = `Cuando tenga nota, sustituirá a «${original.actividad}» en la media, con su mismo tipo y porcentaje. Mientras no la tenga, cuenta la nota original.`;
+    ayuda.textContent = t('nota.recuperacionAyuda', { nombre: original.actividad });
     ayuda.hidden = false;
   } else {
     ayuda.hidden = true;
   }
-  explicarPorcentaje();
 }
 
 formNota.recuperaDe.addEventListener('change', aplicarRecuperacionEnFormulario);
 formNota.modulo.addEventListener('change', () => rellenarRecuperaciones(null));
-
-// El campo del porcentaje se llama «% en exámenes» o «% en actividades» según
-// el tipo elegido
-function explicarPorcentaje() {
-  const esExamen = formNota.tipo.value === 'Examen';
-  const etiqueta = esExamen ? '% en exámenes' : '% en actividades';
-  const grupo = esExamen ? 'los exámenes' : 'las actividades';
-  const todas = esExamen ? 'todos los exámenes juntos' : 'todas las actividades juntas';
-  const ninguna = esExamen ? 'ningún examen' : 'ninguna actividad';
-  const [las, todos, algunos] = esExamen ? ['los', 'todos', 'algunos'] : ['las', 'todas', 'algunas'];
-
-  document.getElementById('etiqueta-porcentaje').textContent = etiqueta;
-  document.getElementById('nombre-ayuda-porcentaje').textContent = etiqueta + ' (opcional):';
-  document.getElementById('ayuda-porcentaje').textContent =
-    ` cuánto vale esta nota dentro de ${grupo} (${todas} suman 100 %). ` +
-    `Si no lo pones en ${ninguna}, ${todos} cuentan lo mismo; si lo pones solo en ${algunos}, ` +
-    `${las} que no lo tengan no cuentan. Un 0 % significa que esta nota no cuenta.`;
-}
-
-formNota.modulo.addEventListener('change', explicarPorcentaje);
-formNota.tipo.addEventListener('change', explicarPorcentaje);
 
 formNota.addEventListener('submit', evento => {
   evento.preventDefault();
   const error = document.getElementById('error-nota');
 
   const actividad = formNota.actividad.value.trim();
-  const textoNota = formNota.nota.value.trim();
-  const nota = aNumero(textoNota);
-  const textoPorcentaje = formNota.porcentaje.value.trim().replace('%', '');
-  const porcentaje = aNumero(textoPorcentaje);
+  // La nota se guarda tal como se escribe («8,5», «B+», «Apto»); vacía = pendiente
+  const nota = limpiarNota(formNota.nota.value);
 
   if (actividad === '') {
-    error.textContent = 'Escribe un nombre (por ejemplo, Prova 1).';
+    error.textContent = t('error.nombreNota');
     return;
   }
-  if (textoNota !== '' && (nota === null || nota < 0 || nota > 10)) {
-    error.textContent = 'La nota tiene que ser un número de 0 a 10 (o déjala vacía).';
-    return;
-  }
-  if (textoPorcentaje !== '' && (porcentaje === null || porcentaje < 0 || porcentaje > 100)) {
-    error.textContent = 'El porcentaje tiene que estar entre 0 y 100 (o déjalo vacío).';
+  if (nota !== null && nota.length > MAX_NOTA) {
+    error.textContent = t('error.notaLarga');
     return;
   }
   const fecha = formNota.fecha.value;   // el campo de fecha da «2026-11-04» o vacío
   if (fecha !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-    error.textContent = 'La fecha no es válida.';
+    error.textContent = t('error.fecha');
     return;
   }
 
@@ -836,7 +661,6 @@ formNota.addEventListener('submit', evento => {
     actividad: actividad,
     tipo: formNota.tipo.value,
     nota: nota,
-    porcentaje: porcentaje,   // 0 % = no cuenta en la media
     comentario: formNota.comentario.value.trim(),
     fecha: fecha || null,
     recuperaDe: formNota.recuperaDe.value || null
@@ -866,11 +690,11 @@ document.getElementById('borrar-nota').addEventListener('click', () => {
   guardar();
   pintarTodo();
   dialogoNota.close();
-  ofrecerDeshacer(`Nota «${nota.actividad}» borrada.`, antes);
+  ofrecerDeshacer(t('borrada.nota', { nombre: nota.actividad }), antes);
 });
 
 
-// ---------- Formulario de módulos ----------
+// ---------- Formulario de asignaturas ----------
 
 const dialogoModulo = document.getElementById('dialogo-modulo');
 const formModulo = document.getElementById('form-modulo');
@@ -879,18 +703,12 @@ function abrirModulo(idModulo) {
   idEditando = idModulo;
   const modulo = datos.modulos.find(m => m.id === idModulo);
 
-  document.getElementById('titulo-modulo').textContent = modulo ? 'Editar módulo' : 'Nuevo módulo';
+  document.getElementById('titulo-modulo').textContent = modulo ? t('asig.editar') : t('asig.nueva');
   formModulo.nombre.value = modulo ? modulo.nombre : '';
   formModulo.sigla.value = modulo ? modulo.sigla : '';
   formModulo.curso.innerHTML = datos.cursos
     .map(c => `<option value="${c.id}">${escapar(c.nombre)}</option>`).join('');
   formModulo.curso.value = modulo ? modulo.cursoId : cursoActivo().id;
-  formModulo.examenes.value = modulo && modulo.reparto ? String(modulo.reparto.examenes).replace('.', ',') : '';
-  formModulo.practicas.value = modulo && modulo.reparto ? String(modulo.reparto.practicas).replace('.', ',') : '';
-  const comoTexto = valor => (valor === null || valor === undefined ? '' : String(valor).replace('.', ','));
-  formModulo.horas.value = modulo ? comoTexto(modulo.horas) : '';
-  formModulo.minExamenes.value = modulo ? comoTexto(modulo.minimos.examenes) : '';
-  formModulo.minPracticas.value = modulo ? comoTexto(modulo.minimos.practicas) : '';
   document.getElementById('borrar-modulo').hidden = !modulo;
   document.getElementById('error-modulo').textContent = '';
 
@@ -898,67 +716,24 @@ function abrirModulo(idModulo) {
   formModulo.nombre.focus();
 }
 
-// La sigla siempre en mayúsculas
-formModulo.sigla.addEventListener('input', () => {
-  formModulo.sigla.value = formModulo.sigla.value.toUpperCase();
-});
-
 formModulo.addEventListener('submit', evento => {
   evento.preventDefault();
   const error = document.getElementById('error-modulo');
 
   const nombre = formModulo.nombre.value.trim();
-  const sigla = formModulo.sigla.value.trim().toUpperCase();
-  let reparto = null;
+  const sigla = formModulo.sigla.value.trim();   // la abreviatura
 
   if (nombre === '' || sigla === '') {
-    error.textContent = 'Escribe el nombre y la sigla del módulo.';
+    error.textContent = t('error.asig');
     return;
   }
-  // La sigla no se puede repetir dentro de un mismo curso
-  if (datos.modulos.some(m => m.sigla === sigla && m.cursoId === formModulo.curso.value && m.id !== idEditando)) {
-    error.textContent = `Ya tienes un módulo con la sigla ${sigla} en ese curso.`;
+  // La abreviatura no se puede repetir dentro de un mismo curso (sin distinguir mayúsculas)
+  const misma = m => m.sigla.toLowerCase() === sigla.toLowerCase();
+  if (datos.modulos.some(m => misma(m) && m.cursoId === formModulo.curso.value && m.id !== idEditando)) {
+    error.textContent = t('error.abrevRepetida', { abrev: sigla });
     return;
   }
-  // Los dos porcentajes, o ninguno (entonces la media del módulo queda pendiente)
-  const textoExamenes = formModulo.examenes.value.trim().replace('%', '');
-  const textoPracticas = formModulo.practicas.value.trim().replace('%', '');
-  if (textoExamenes !== '' || textoPracticas !== '') {
-    const examenes = aNumero(textoExamenes);
-    const practicas = aNumero(textoPracticas);
-    if (examenes === null || practicas === null) {
-      error.textContent = 'Rellena los dos porcentajes (exámenes y actividades) o deja los dos vacíos.';
-      return;
-    }
-    if (examenes < 0 || practicas < 0 || examenes + practicas > 100 || examenes + practicas === 0) {
-      error.textContent = 'Los porcentajes de exámenes y actividades tienen que sumar entre 1 y 100.';
-      return;
-    }
-    reparto = { examenes: examenes, practicas: practicas };
-  }
-
-  // Horas: número entero mayor que 0, o vacío
-  const textoHoras = formModulo.horas.value.trim();
-  const horas = aNumero(textoHoras);
-  if (textoHoras !== '' && (horas === null || horas <= 0 || !Number.isInteger(horas))) {
-    error.textContent = 'Las horas tienen que ser un número entero mayor que 0 (o déjalas vacías).';
-    return;
-  }
-
-  // Mínimos: de 0 a 10, o vacíos
-  const minimo = campo => {
-    const texto = campo.value.trim();
-    if (texto === '') return null;
-    const valor = aNumero(texto);
-    return valor !== null && valor >= 0 && valor <= 10 ? valor : undefined;
-  };
-  const minimos = { examenes: minimo(formModulo.minExamenes), practicas: minimo(formModulo.minPracticas) };
-  if (minimos.examenes === undefined || minimos.practicas === undefined) {
-    error.textContent = 'La nota mínima tiene que estar entre 0 y 10 (o déjala vacía).';
-    return;
-  }
-
-  const valores = { nombre, sigla, reparto, horas: textoHoras === '' ? null : horas, minimos, cursoId: formModulo.curso.value };
+  const valores = { nombre, sigla, cursoId: formModulo.curso.value };
   if (idEditando) {
     Object.assign(datos.modulos.find(m => m.id === idEditando), valores);
   } else {
@@ -967,7 +742,7 @@ formModulo.addEventListener('submit', evento => {
     idSeleccionado = nuevo.id;
   }
 
-  // Se pasa a ver el curso del módulo (por si se ha cambiado de curso)
+  // Se pasa a ver el curso de la asignatura (por si se ha cambiado de curso)
   datos.cursoActual = valores.cursoId;
   guardar();
   pintarTodo();
@@ -977,10 +752,7 @@ formModulo.addEventListener('submit', evento => {
 document.getElementById('borrar-modulo').addEventListener('click', () => {
   const modulo = datos.modulos.find(m => m.id === idEditando);
   const cuantas = datos.notas.filter(n => n.moduloId === idEditando).length;
-  const aviso = cuantas > 0
-    ? `¿Borrar ${modulo.sigla}? También se borrarán sus ${cuantas} notas.`
-    : `¿Borrar ${modulo.sigla}?`;
-  if (!confirm(aviso)) return;
+  if (!confirm(t('confirmar.borrarAsig', { abrev: modulo.sigla, n: cuantas }))) return;
   const antes = JSON.stringify(datos);
 
   datos.modulos = datos.modulos.filter(m => m.id !== idEditando);
@@ -988,7 +760,7 @@ document.getElementById('borrar-modulo').addEventListener('click', () => {
   guardar();
   pintarTodo();
   dialogoModulo.close();
-  ofrecerDeshacer(`Módulo ${modulo.sigla} borrado.`, antes);
+  ofrecerDeshacer(t('borrada.asig', { abrev: modulo.sigla }), antes);
 });
 
 
@@ -1001,7 +773,7 @@ let idCursoEditando = null;
 function abrirCurso(idCurso) {
   idCursoEditando = idCurso;
   const curso = datos.cursos.find(c => c.id === idCurso);
-  document.getElementById('titulo-curso').textContent = curso ? 'Editar curso' : 'Nuevo curso';
+  document.getElementById('titulo-curso').textContent = curso ? t('curso.editar') : t('curso.nuevo');
   formCurso.nombre.value = curso ? curso.nombre : '';
   // No se puede borrar el único curso
   document.getElementById('borrar-curso').hidden = !curso || datos.cursos.length === 1;
@@ -1015,11 +787,11 @@ formCurso.addEventListener('submit', evento => {
   const nombre = formCurso.nombre.value.trim();
   const error = document.getElementById('error-curso');
   if (nombre === '') {
-    error.textContent = 'Escribe un nombre para el curso (por ejemplo, 2.º DAW).';
+    error.textContent = t('error.curso');
     return;
   }
   if (datos.cursos.some(c => c.nombre.toLowerCase() === nombre.toLowerCase() && c.id !== idCursoEditando)) {
-    error.textContent = `Ya tienes un curso llamado «${nombre}».`;
+    error.textContent = t('error.cursoRepetido', { nombre });
     return;
   }
 
@@ -1039,10 +811,7 @@ document.getElementById('borrar-curso').addEventListener('click', () => {
   const curso = datos.cursos.find(c => c.id === idCursoEditando);
   const suyos = datos.modulos.filter(m => m.cursoId === curso.id);
   const notas = datos.notas.filter(n => suyos.some(m => m.id === n.moduloId)).length;
-  const aviso = suyos.length > 0
-    ? `¿Borrar ${curso.nombre}? También se borrarán sus ${suyos.length} módulos y ${notas} notas.`
-    : `¿Borrar ${curso.nombre}?`;
-  if (!confirm(aviso)) return;
+  if (!confirm(t('confirmar.borrarCurso', { nombre: curso.nombre, asignaturas: suyos.length, notas }))) return;
   const antes = JSON.stringify(datos);
 
   datos.notas = datos.notas.filter(n => !suyos.some(m => m.id === n.moduloId));
@@ -1052,10 +821,10 @@ document.getElementById('borrar-curso').addEventListener('click', () => {
   guardar();
   pintarTodo();
   dialogoCurso.close();
-  ofrecerDeshacer(`Curso ${curso.nombre} borrado.`, antes);
+  ofrecerDeshacer(t('borrado.curso', { nombre: curso.nombre }), antes);
 });
 
-// Cambiar de curso (barra de arriba y tarjetas de la vista «Ciclo»)
+// Cambiar de curso (barra de arriba y tarjetas de la vista «Todos»)
 function irACurso(idCurso) {
   datos.cursoActual = idCurso;
   guardar();
@@ -1077,32 +846,14 @@ document.getElementById('lista-cursos').addEventListener('click', evento => {
 document.querySelector('[data-accion="editar-curso"]').addEventListener('click', () => abrirCurso(cursoActivo().id));
 
 
-// ---------- Plantilla ----------
-
-function usarPlantilla() {
-  const curso = cursoActivo();
-  const delCurso = datos.modulos.filter(m => m.cursoId === curso.id);
-  // Un curso vacío con el nombre por defecto pasa a llamarse como la plantilla
-  if (delCurso.length === 0 && curso.nombre === 'Mi curso') curso.nombre = '1.º DAW';
-
-  for (const p of PLANTILLA_DAW1) {
-    if (!delCurso.some(m => m.sigla === p.sigla)) {
-      datos.modulos.push(completarModulo({ ...p, cursoId: curso.id }));
-    }
-  }
-  guardar();
-  pintarTodo();
-}
-
-
 // ---------- Copia de seguridad ----------
 
 const dialogoCopia = document.getElementById('dialogo-copia');
 
 function abrirCopia() {
   const fecha = datos.ultimaCopia
-    ? new Date(datos.ultimaCopia).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })
-    : 'nunca';
+    ? new Date(datos.ultimaCopia).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+    : t('copia.nunca');
   document.getElementById('ultima-copia').textContent = fecha;
   document.getElementById('error-copia').textContent = '';
   // «Compartir» solo si el navegador puede compartir archivos (sobre todo en el móvil)
@@ -1143,37 +894,34 @@ async function compartirArchivo(archivo, titulo) {
   }
 }
 
-// Solo los módulos (del curso que se ve), sin notas, para pasárselos a otra persona
+// Solo las asignaturas (del curso que se ve), sin notas, para pasárselas a otra persona
 async function exportarModulos() {
   const modulosSinNotas = datos.modulos
     .filter(m => enCiclo() || m.cursoId === cursoActivo().id)
-    .map(({ nombre, sigla, reparto, horas, minimos }) => ({ nombre, sigla, reparto, horas, minimos }));
+    .map(({ nombre, sigla }) => ({ nombre, sigla }));
   const archivo = crearArchivo(
     { app: 'Cinc', tipo: 'modulos', version: 1, exportado: new Date().toISOString(), modulos: modulosSinNotas },
     `cinc-modulos-${hoyISO()}.json`
   );
-  if (puedeCompartirArchivos()) await compartirArchivo(archivo, 'Módulos de Cinc');
+  if (puedeCompartirArchivos()) await compartirArchivo(archivo, t('copia.tituloAsignaturas'));
   else descargarArchivo(archivo);
 }
 
-// Añade módulos compartidos al curso que se ve: los de una sigla que ya existe
-// en ese curso se actualizan (sin tocar sus notas) y los demás se añaden
+// Añade asignaturas compartidas al curso que se ve: las de una abreviatura que ya
+// existe en ese curso se actualizan (sin tocar sus notas) y las demás se añaden
 function cargarModulos(lista) {
   const curso = cursoActivo();
   const delCurso = datos.modulos.filter(m => m.cursoId === curso.id);
   const nuevos = lista.filter(m => !delCurso.some(x => x.sigla === m.sigla)).length;
   const actualizados = lista.length - nuevos;
-  const pregunta = `Se añadirán ${nuevos} ${nuevos === 1 ? 'módulo' : 'módulos'} a ${curso.nombre}` +
-    (actualizados > 0 ? ` y se actualizarán ${actualizados} que ya tienes (misma sigla)` : '') +
-    '. Tus notas no se tocan. ¿Seguir?';
-  if (!confirm(pregunta)) return;
+  if (!confirm(t('copia.preguntaAsignaturas', { nuevas: nuevos, actualizadas: actualizados, curso: curso.nombre }))) return;
   const antes = JSON.stringify(datos);   // para poder deshacer
 
   for (const m of lista) {
     const existente = delCurso.find(x => x.sigla === m.sigla);
     const valores = completarModulo({ ...m, id: null, cursoId: curso.id });
     if (existente) {
-      Object.assign(existente, { nombre: valores.nombre, reparto: valores.reparto, horas: valores.horas, minimos: valores.minimos });
+      existente.nombre = valores.nombre;
     } else {
       datos.modulos.push(valores);
     }
@@ -1182,10 +930,10 @@ function cargarModulos(lista) {
   guardar();
   pintarTodo();
   if (dialogoCopia.open) dialogoCopia.close();
-  ofrecerDeshacer(`Módulos cargados en ${curso.nombre}: ${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'} y ${actualizados} ${actualizados === 1 ? 'actualizado' : 'actualizados'}.`, antes);
+  ofrecerDeshacer(t('copia.asignaturasCargadas', { nuevas: nuevos, actualizadas: actualizados, curso: curso.nombre }), antes);
 }
 
-// Copia completa: cursos, módulos y notas
+// Copia completa: cursos, asignaturas y notas
 function archivoCopia() {
   return crearArchivo({
     app: 'Cinc',
@@ -1203,11 +951,11 @@ function copiaHecha() {
   datos.ultimaCopia = new Date().toISOString();
   guardar();
   document.getElementById('aviso').hidden = true;
-  document.getElementById('ultima-copia').textContent = 'hoy';
+  document.getElementById('ultima-copia').textContent = t('copia.hoy');
 }
 
 async function compartirCopia() {
-  if (await compartirArchivo(archivoCopia(), 'Copia de Cinc')) copiaHecha();
+  if (await compartirArchivo(archivoCopia(), t('copia.tituloArchivo'))) copiaHecha();
 }
 
 function exportar() {
@@ -1227,21 +975,21 @@ async function importar(archivo) {
   try {
     contenido = JSON.parse(await archivo.text());
   } catch (e) {
-    fallo('Ese archivo no es una copia de Cinc.');
+    fallo(t('copia.noEsCopia'));
     return;
   }
   if (!contenido || typeof contenido !== 'object') {
-    fallo('Ese archivo no es una copia de Cinc.');
+    fallo(t('copia.noEsCopia'));
     return;
   }
 
   // Si el archivo tiene datos que no son válidos, no se carga nada y se dice qué pasa
   const rechazar = problemas => {
-    const mas = problemas.length > 3 ? ` …y ${problemas.length - 3} más.` : '';
-    fallo('El archivo tiene datos que no son válidos y no se ha cargado: ' + problemas.slice(0, 3).join(' ') + mas);
+    const mas = problemas.length > 3 ? t('copia.yMas', { n: problemas.length - 3 }) : '';
+    fallo(t('copia.invalido', { lista: problemas.slice(0, 3).join(' ') + mas }));
   };
 
-  // Módulos compartidos (sin notas): se añaden a los que ya hay
+  // Asignaturas compartidas (sin notas): se añaden a las que ya hay
   if (contenido.tipo === 'modulos') {
     const problemas = problemasArchivo(contenido, true);
     if (problemas.length > 0) { rechazar(problemas); return; }
@@ -1258,12 +1006,12 @@ async function importar(archivo) {
       modulos: contenido.modulos, notas: contenido.notas, ultimaCopia: contenido.exportado || null
     });
   } else {
-    fallo('Ese archivo no es una copia de Cinc.');
+    fallo(t('copia.noEsCopia'));
     return;
   }
 
   const hayDatos = datos.modulos.length > 0;
-  if (hayDatos && !confirm('Esto sustituye todos los módulos y notas de este dispositivo por los de la copia. ¿Seguir?')) {
+  if (hayDatos && !confirm(t('copia.sustituir'))) {
     return;
   }
 
@@ -1273,7 +1021,7 @@ async function importar(archivo) {
   guardar();
   pintarTodo();
   if (dialogoCopia.open) dialogoCopia.close();
-  ofrecerDeshacer(`Copia cargada: ${datos.modulos.length} módulos y ${datos.notas.length} notas.`, antes);
+  ofrecerDeshacer(t('copia.cargada', { asignaturas: datos.modulos.length, notas: datos.notas.length }), antes);
 }
 
 // Aviso si hay bastantes notas y hace más de un mes (o nunca) que no se hace copia
@@ -1284,7 +1032,7 @@ function recordarCopia() {
   try { cerradoHace = Date.now() - Number(localStorage.getItem(CLAVE_AVISO_COPIA) || 0); } catch (e) { /* sin almacenamiento */ }
   const unaSemana = 7 * 24 * 60 * 60 * 1000;
   if (datos.notas.length >= 5 && sinCopiaReciente && cerradoHace > unaSemana) {
-    mostrarAviso('Tus notas solo están en este dispositivo. Haz una copia de seguridad de vez en cuando (botón «Copia»).', false, 'copia');
+    mostrarAviso(t('copia.recordar'), false, 'copia');
   }
 }
 
@@ -1297,7 +1045,6 @@ document.getElementById('boton-acerca').addEventListener('click', () => {
   document.getElementById('version').textContent = VERSION;
   document.getElementById('dialogo-acerca').showModal();
 });
-document.getElementById('boton-plantilla').addEventListener('click', usarPlantilla);
 document.getElementById('boton-primer-modulo').addEventListener('click', () => abrirModulo(null));
 document.getElementById('boton-exportar').addEventListener('click', exportar);
 document.getElementById('boton-compartir-copia').addEventListener('click', compartirCopia);
@@ -1313,26 +1060,20 @@ entradaArchivo.addEventListener('change', () => {
   entradaArchivo.value = '';   // para poder elegir el mismo archivo otra vez
 });
 
-// Tarjetas: seleccionar un módulo o crear uno nuevo
+// Lista: abrir una asignatura o crear una nueva
 document.getElementById('modulos').addEventListener('click', evento => {
-  const tarjeta = evento.target.closest('.tarjeta');
-  if (!tarjeta) return;
-
-  if (tarjeta.dataset.accion === 'nuevo-modulo') {
-    abrirModulo(null);
-  } else {
-    idSeleccionado = tarjeta.dataset.id;
-    pintarTarjetas();
-    pintarDetalle();
-  }
+  const fila = evento.target.closest('.asig');
+  if (!fila) return;
+  if (fila.dataset.accion === 'nuevo-modulo') abrirModulo(null);
+  else abrirAsignatura(fila.dataset.id);
 });
 
-// Arrastrar una tarjeta sobre otra para cambiar el orden de los módulos
+// Arrastrar una asignatura sobre otra para cambiar el orden
 const rejillaModulos = document.getElementById('modulos');
 let idArrastrado = null;
 
 rejillaModulos.addEventListener('dragstart', evento => {
-  const tarjeta = evento.target.closest('.tarjeta[data-id]');
+  const tarjeta = evento.target.closest('.asig[data-id]');
   if (!tarjeta) return;
   idArrastrado = tarjeta.dataset.id;
   evento.dataTransfer.effectAllowed = 'move';
@@ -1341,7 +1082,7 @@ rejillaModulos.addEventListener('dragstart', evento => {
 });
 
 rejillaModulos.addEventListener('dragover', evento => {
-  const tarjeta = evento.target.closest('.tarjeta[data-id]');
+  const tarjeta = evento.target.closest('.asig[data-id]');
   if (!tarjeta || !idArrastrado) return;
   evento.preventDefault();   // sin esto no se puede soltar aquí
   rejillaModulos.querySelectorAll('.destino').forEach(t => t.classList.remove('destino'));
@@ -1349,7 +1090,7 @@ rejillaModulos.addEventListener('dragover', evento => {
 });
 
 rejillaModulos.addEventListener('drop', evento => {
-  const tarjeta = evento.target.closest('.tarjeta[data-id]');
+  const tarjeta = evento.target.closest('.asig[data-id]');
   if (!tarjeta || !idArrastrado) return;
   evento.preventDefault();
   moverModuloA(idArrastrado, tarjeta.dataset.id);
@@ -1361,26 +1102,19 @@ rejillaModulos.addEventListener('dragend', () => {
     .forEach(t => t.classList.remove('arrastrando', 'destino'));
 });
 
-// Detalle: editar el módulo, añadir una nota o editar una fila
+// Detalle: editar la asignatura, añadir una nota o editar una fila
 const detalle = document.getElementById('detalle');
 
 detalle.addEventListener('click', evento => {
   const boton = evento.target.closest('[data-accion]');
   const fila = evento.target.closest('.fila-nota');
 
-  if (boton && boton.dataset.accion === 'editar-modulo') abrirModulo(idSeleccionado);
+  if (boton && boton.dataset.accion === 'volver') cerrarAsignatura();
+  else if (boton && boton.dataset.accion === 'editar-modulo') abrirModulo(idSeleccionado);
   else if (boton && boton.dataset.accion === 'modulo-anterior') irAModuloVecino(-1);
   else if (boton && boton.dataset.accion === 'modulo-siguiente') irAModuloVecino(1);
   else if (boton && boton.dataset.accion === 'nueva-nota-modulo') abrirNota(null, idSeleccionado);
   else if (fila) abrirNota(fila.dataset.id);
-});
-
-// «¿Cuánto necesito para sacar un …?»
-detalle.addEventListener('change', evento => {
-  if (evento.target.dataset.accion === 'objetivo') {
-    objetivo = Number(evento.target.value);
-    pintarDetalle();
-  }
 });
 
 // Añadir todas las próximas fechas al calendario
@@ -1388,21 +1122,35 @@ document.getElementById('boton-calendario').addEventListener('click', () => {
   descargarArchivo(archivoCalendario());
 });
 
-// Próximas fechas: al tocar una, se abre su módulo
+// Próximas fechas: al tocar una, se abre su asignatura
 document.getElementById('lista-proximas').addEventListener('click', evento => {
   const boton = evento.target.closest('.proxima');
   if (!boton) return;
-  idSeleccionado = boton.dataset.modulo;
-  pintarTarjetas();
-  pintarDetalle();
-  detalle.scrollIntoView({ behavior: 'smooth' });
+  abrirAsignatura(boton.dataset.modulo);
+  if (!pantallaEstrecha.matches) detalle.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
-detalle.addEventListener('keydown', evento => {
-  const fila = evento.target.closest('.fila-nota');
-  if (fila && (evento.key === 'Enter' || evento.key === ' ')) {
-    evento.preventDefault();
-    abrirNota(fila.dataset.id);
+// Menú «⋯» de la cabecera: se cierra al elegir una opción, con Esc o tocando fuera
+const botonMenu = document.getElementById('boton-menu');
+const menuOpciones = document.getElementById('menu-opciones');
+
+function mostrarMenu(abrir) {
+  menuOpciones.hidden = !abrir;
+  botonMenu.setAttribute('aria-expanded', String(abrir));
+  if (abrir) menuOpciones.querySelector('button:not([hidden]), select').focus();
+}
+
+botonMenu.addEventListener('click', () => mostrarMenu(menuOpciones.hidden));
+menuOpciones.addEventListener('click', evento => {
+  if (evento.target.closest('button')) mostrarMenu(false);
+});
+document.addEventListener('click', evento => {
+  if (!menuOpciones.hidden && !evento.target.closest('.menu')) mostrarMenu(false);
+});
+document.addEventListener('keydown', evento => {
+  if (evento.key === 'Escape' && !menuOpciones.hidden) {
+    mostrarMenu(false);
+    botonMenu.focus();
   }
 });
 
@@ -1412,8 +1160,31 @@ document.querySelectorAll('[data-cerrar]').forEach(boton => {
 });
 
 
+// ---------- Idioma ----------
+
+// Selector del menú: Castellano / Català / English
+const selectorIdioma = document.getElementById('selector-idioma');
+selectorIdioma.innerHTML = Object.entries(IDIOMAS)
+  .map(([codigo, { nombre }]) => `<option value="${codigo}" lang="${codigo}">${nombre}</option>`).join('');
+selectorIdioma.value = idioma;
+selectorIdioma.addEventListener('change', () => cambiarIdioma(selectorIdioma.value));
+
+// Al cambiar de idioma se vuelve a pintar todo lo que se genera desde aquí
+window.addEventListener('cinc:idioma', () => {
+  pintarTodo();
+  if (dialogoNota.open) {   // título y desplegables del formulario abierto
+    document.getElementById('titulo-nota').textContent = idEditando ? t('nota.editar') : t('nota.nueva');
+    rellenarRecuperaciones(formNota.recuperaDe.value);
+  }
+  if (dialogoModulo.open) document.getElementById('titulo-modulo').textContent = idEditando ? t('asig.editar') : t('asig.nueva');
+  if (dialogoCurso.open) document.getElementById('titulo-curso').textContent = idCursoEditando ? t('curso.editar') : t('curso.nuevo');
+  if (dialogoCopia.open) abrirCopia();
+});
+
+
 // ---------- Arranque ----------
 
+traducirPagina();
 datos = cargarDatos();
 pintarTodo();
 

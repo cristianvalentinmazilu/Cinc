@@ -20,7 +20,7 @@ const botonSync = document.getElementById('boton-sync');
 if (firebaseConfig) {
   iniciar().catch(error => {
     console.error(error);
-    botonSync.textContent = 'Sin sincronizar';
+    botonSync.textContent = t('sync.sinSincronizar');
   });
 }
 
@@ -45,6 +45,7 @@ async function iniciar() {
   let ultimoJson = null;      // lo último subido o recibido, para no repetir
   let temporizador = null;
 
+  botonSync.textContent = t('boton.sync');
   botonSync.hidden = false;
   botonSync.addEventListener('click', () => {
     document.getElementById('error-sync').textContent = '';
@@ -62,7 +63,7 @@ async function iniciar() {
       if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(error.code)) {
         await signInWithRedirect(auth, proveedor);
       } else if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
-        document.getElementById('error-sync').textContent = 'No se ha podido iniciar sesión. Vuelve a intentarlo.';
+        document.getElementById('error-sync').textContent = t('sync.errorEntrar');
         console.error(error);
       }
     }
@@ -113,15 +114,13 @@ async function iniciar() {
         const vinculado = localStorage.getItem(CLAVE_VINCULO) === usuario.uid;
         // Primera vez en este dispositivo y las notas de aquí son distintas de las de la cuenta
         if (!vinculado && window.cinc.hayDatos() && remoto.json !== local) {
-          const fecha = new Date(remoto.modificado).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
-          const usarCuenta = confirm(
-            `Tu cuenta ya tiene notas guardadas (último cambio: ${fecha}) y son distintas de las de este dispositivo.\n\n` +
-            'Aceptar: usar las de la cuenta (las de aquí se guardan aparte como copia).\n' +
-            'Cancelar: subir las de este dispositivo y sustituir las de la cuenta.'
-          );
-          localStorage.setItem(CLAVE_VINCULO, usuario.uid);
-          if (!usarCuenta) { await subir(true); return; }
+          // Se pregunta con una ventana propia (no con confirm): si se cierra sin
+          // elegir, gana la cuenta. Las dos versiones se guardan aparte.
+          const eleccion = await preguntarQueNotas(remoto, local);
           localStorage.setItem('cinc-datos-antes-sync', localStorage.getItem('cinc-datos'));
+          localStorage.setItem('cinc-datos-cuenta-antes-sync', remoto.json);
+          localStorage.setItem(CLAVE_VINCULO, usuario.uid);
+          if (eleccion === 'dispositivo') { await subir(true); return; }
         }
         localStorage.setItem(CLAVE_VINCULO, usuario.uid);
       }
@@ -136,6 +135,40 @@ async function iniciar() {
       pintarEstado('error');
     });
   }
+
+  // ---------- Elegir qué notas usar ----------
+
+  // «23 notas puestas (35 en total) · último cambio: 27 nov 2026, 23:50»
+  function describir(json, modificado) {
+    let notas = [];
+    try { notas = JSON.parse(json).notas || []; } catch (e) { /* datos raros */ }
+    const puestas = notas.filter(n => n.nota !== null && n.nota !== undefined).length;
+    let texto = t('elegir.describir', { puestas, total: notas.length });
+    if (modificado) {
+      const fecha = new Date(modificado).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
+      texto += ` · ${t('elegir.cambio', { fecha })}`;
+    }
+    return texto;
+  }
+
+  // Devuelve 'cuenta' o 'dispositivo'. Cerrar la ventana (Esc) cuenta como 'cuenta'.
+  function preguntarQueNotas(remoto, local) {
+    const ventana = document.getElementById('dialogo-elegir-notas');
+    document.getElementById('elegir-cuenta').textContent = describir(remoto.json, remoto.modificado);
+    document.getElementById('elegir-dispositivo').textContent = describir(local);
+    return new Promise(resolver => {
+      let eleccion = 'cuenta';
+      const elegir = valor => () => { eleccion = valor; ventana.close(); };
+      const usarCuenta = document.getElementById('elegir-usar-cuenta');
+      const usarDispositivo = document.getElementById('elegir-usar-dispositivo');
+      usarCuenta.onclick = elegir('cuenta');
+      usarDispositivo.onclick = elegir('dispositivo');
+      ventana.addEventListener('close', () => resolver(eleccion), { once: true });
+      ventana.showModal();
+      usarCuenta.focus();
+    });
+  }
+
 
   // ---------- Subir los cambios de este dispositivo ----------
 
@@ -160,22 +193,27 @@ async function iniciar() {
 
   // ---------- Estado en pantalla ----------
 
+  let ultimoEstado;   // para volver a pintarlo al cambiar de idioma
+
   function pintarEstado(estado) {
+    ultimoEstado = estado;
     document.getElementById('sync-fuera').hidden = Boolean(usuario);
     document.getElementById('sync-dentro').hidden = !usuario;
     if (!usuario) {
-      botonSync.textContent = 'Sincronizar';
+      botonSync.textContent = t('boton.sync');
       return;
     }
     document.getElementById('sync-cuenta').textContent = usuario.email;
     const textos = {
-      'al-dia': ['Sincronizado', 'Tus notas están al día en todos tus dispositivos.'],
-      'subiendo': ['Sincronizando…', 'Subiendo los últimos cambios…'],
-      'sin-conexion': ['Sin conexión', 'Sin conexión: los cambios se subirán solos cuando vuelva la conexión.'],
-      'error': ['Error al sincronizar', 'No se ha podido sincronizar. Las notas siguen guardadas en este dispositivo.']
+      'al-dia': ['sync.alDia', 'sync.alDiaTexto'],
+      'subiendo': ['sync.subiendo', 'sync.subiendoTexto'],
+      'sin-conexion': ['sync.sinConexion', 'sync.sinConexionTexto'],
+      'error': ['sync.error', 'sync.errorTexto']
     };
-    const [boton, detalle] = textos[estado] || ['Sincronizado', 'Conectando…'];
-    botonSync.textContent = boton;
-    document.getElementById('sync-estado').textContent = detalle;
+    const [boton, detalle] = textos[estado] || ['sync.alDia', 'sync.conectando'];
+    botonSync.textContent = t(boton);
+    document.getElementById('sync-estado').textContent = t(detalle);
   }
+
+  window.addEventListener('cinc:idioma', () => pintarEstado(ultimoEstado));
 }

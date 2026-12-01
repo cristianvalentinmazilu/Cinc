@@ -1,6 +1,6 @@
 # Cinc
 
-Cinc es una app web (PWA) para apuntar las notas de clase y ver las medias de cada módulo. Cada persona crea sus módulos, añade sus notas y Cinc calcula las medias. Funciona sin cuentas ni servidor: los datos se guardan en el propio dispositivo (`localStorage`).
+Cinc es una app web (PWA) para que cualquier estudiante (instituto, bachillerato, FP, universidad…, de cualquier país) apunte sus notas de clase y las tenga siempre a mano. Cada persona crea sus cursos y asignaturas y añade sus notas. **No calcula medias:** los criterios de evaluación cambian en cada clase y en cada centro. Está en castellano, catalán e inglés. Los datos se guardan en el dispositivo (`localStorage`) y, si se quiere, en la cuenta de Google para sincronizarlos.
 
 Web: https://cristianvalentinmazilumoya.github.io/Cinc./
 
@@ -8,56 +8,41 @@ Web: https://cristianvalentinmazilumoya.github.io/Cinc./
 
 | Archivo | Para qué sirve |
 |---|---|
-| `index.html` | Estructura de la página y los formularios (`<dialog>`) |
+| `index.html` | Estructura de la página y los formularios (`<dialog>`). Los textos fijos llevan `data-t…` |
 | `styles.css` | Diseño (modo claro y oscuro) |
+| `textos.js` | Todos los textos en `es`, `ca` y `en`, la función `t()` y el cambio de idioma |
 | `app.js` | Guarda los datos, pinta la página y gestiona los formularios |
-| `calculos.js` | Cálculo de las medias, «¿Cuánto necesito?» y comprobación de archivos (sin tocar la página) |
-| `pruebas.html` + `pruebas.js` | Pruebas automáticas de `calculos.js`: ábrela y todo debe salir en verde |
+| `calculos.js` | Notas libres, recuperaciones y comprobación de archivos (sin tocar la página) |
+| `sync.js` | Sincronización con la cuenta de Google (Firebase) |
+| `pruebas.html` + `pruebas.js` | Pruebas automáticas de `calculos.js` y `textos.js`: ábrela y todo debe salir en verde |
 | `manifest.webmanifest` + `sw.js` | Lo que hace que la web se pueda instalar y abra sin conexión |
 | `icons/` | Iconos (favicon, PWA, iPhone, Mac) |
 
 ## Cómo se usa
 
-0. **Cursos:** arriba hay un botón por curso (por ejemplo «1.º DAW» y «2.º DAW») y «+ Curso» para crear otro. Cada curso tiene sus propios módulos; «Editar curso» (junto a «Módulos») cambia el nombre o lo borra con sus módulos y notas. Con dos o más cursos aparece «Ciclo»: la nota de todo el ciclo, ponderada por horas como la oficial, y un resumen por curso.
-1. **Primer uso:** «Usar la plantilla de 1.º DAW» crea los módulos de DAW de golpe. También se pueden crear a mano («Crear un módulo») o cargar una copia de seguridad.
-2. **Módulos:** la tarjeta «+ Módulo» crea uno nuevo, con su nombre, sigla y cuánto valen los exámenes y las actividades; «Editar módulo» (en el detalle) cambia esos datos o lo borra junto con sus notas.
-3. **Notas:** «+ Añadir nota» arriba, o «+ Añadir nota de …» en el detalle de un módulo. Toca una fila de la tabla para editarla o borrarla. Si aún no hay nota, se deja vacía y sale como pendiente.
-4. **Copia de seguridad:** botón «Copia». «Descargar copia» guarda un archivo `cinc-copia-AAAA-MM-DD.json` con todos los cursos, módulos y notas; en el móvil, «Compartir copia…» abre el menú del sistema para mandarla por WhatsApp, AirDrop, Drive o correo. «Cargar una copia» la recupera en este u otro dispositivo (sustituye lo que haya). Las copias de versiones anteriores, sin cursos, se cargan en un primer curso.
-5. **Fechas:** cada nota puede tener una fecha. Las notas con fecha de hoy en adelante que aún no tienen nota salen arriba, en «Próximas fechas» (las 5 más cercanas); al tocar una se abre su módulo. «Añadir al calendario» descarga un archivo `.ics` con todas, con un aviso el día antes a las 9:00, que abren Calendario de Apple, Google Calendar y Outlook. En la tabla de cada módulo, las notas con fecha van primero, de la más antigua a la más nueva.
-6. **Recuperaciones:** en «Recuperación de» se elige la nota que se recupera (del mismo módulo). La recuperación usa el tipo y el porcentaje de la original y, cuando tiene nota, la sustituye en la media; la original sale tachada. Mientras la recuperación no tiene nota, cuenta la original.
-7. **Compartir módulos:** en «Copia», «Descargar módulos sin notas» guarda `cinc-modulos-AAAA-MM-DD.json` con el nombre, la sigla, el reparto, las horas y las notas mínimas de cada módulo, sin ninguna nota. Otra persona lo carga con «Cargar una copia…» en el curso que tenga abierto: se añaden los módulos nuevos y se actualizan los de la misma sigla, sin tocar sus notas.
+1. **Pantalla:** arriba, el logo, el menú «⋯» (Sincronizar, Copia de seguridad, Idioma y Acerca de Cinc) y «+ Nota» (en el móvil, un botón redondo flotante abajo a la derecha). En el ordenador, la lista de asignaturas va a la izquierda y las notas de la elegida a la derecha; en el móvil (menos de 900 px) se ve la lista y, al tocar una asignatura, sus notas a pantalla completa con «← Asignaturas» (el «atrás» del navegador también vuelve).
+2. **Cursos:** arriba hay un botón por curso y «+ Curso» para crear otro. Cada curso tiene sus propias asignaturas; «Editar curso» cambia el nombre o lo borra con sus asignaturas y notas. Con dos o más cursos aparece «Todos»: una tarjeta por curso con las abreviaturas de sus asignaturas.
+3. **Asignaturas:** «Crear una asignatura» (la primera vez) o «+ Asignatura» al final de la lista. Cada una tiene nombre, abreviatura y curso. En la lista se ve cuántas notas tiene y cuántas quedan por llegar.
+4. **Notas:** «+ Nota» arriba, o «+ Añadir nota de …» en el detalle. Las notas se ven en dos grupos, «Por llegar» y «Con nota», cada una con su fecha en una cajita y la nota grande a la derecha. La nota es **libre**: se escribe tal como la den (`8,5`, `B+`, `17/20`, `Apto`…), hasta 20 caracteres. Vacía = pendiente. Toca una nota para editarla o borrarla.
+5. **Fechas:** cada nota puede tener fecha. Las que aún no tienen nota salen en «Próximas fechas» (las 5 más cercanas). «Añadir al calendario» descarga un `.ics` con aviso el día antes a las 9:00.
+6. **Recuperaciones:** en «Recuperación de» se elige la nota que se recupera. Cuando la recuperación tiene nota, la original sale tachada.
+7. **Copia de seguridad:** menú «⋯» → «Copia de seguridad». Descargar, compartir (en el móvil) o cargar una copia. «Descargar asignaturas sin notas» sirve para pasar las asignaturas a un compañero.
+8. **Deshacer:** al borrar una nota, una asignatura o un curso sale «Deshacer» durante 8 segundos.
+9. **Idioma:** en el menú «⋯», Castellano / Català / English. La primera vez se elige según el idioma del dispositivo (catalán → ca; castellano, gallego o euskera → es; el resto → en). Se guarda en `cinc-idioma`, por dispositivo.
 
-8. **Deshacer:** al borrar una nota, un módulo o un curso sale abajo «Deshacer» durante 8 segundos.
-9. **Acerca de Cinc** (abajo del todo): versión, dónde se guardan los datos, cómo se calculan las medias y enlace a las pruebas.
+En el ordenador, las flechas ← → del detalle pasan de una asignatura a otra. Para cambiar el orden, arrastra una asignatura de la lista sobre otra.
 
-Las flechas ← → del detalle de un módulo abren el módulo anterior o el siguiente. Para cambiar el orden de los módulos, arrastra su tarjeta y suéltala sobre otra.
+Al cargar una copia se comprueba cada dato (notas de hasta 20 caracteres, fechas, asignaturas que existen…). Si algo no es válido, no se carga nada y se dice qué falla.
 
-Al cargar una copia o unos módulos, se comprueba cada dato (notas de 0 a 10, porcentajes, fechas, módulos que existen…). Si algo no es válido, no se carga nada y se dice qué falla.
+### Datos y compatibilidad
 
-### Dónde se guardan los datos
+- En `localStorage`, clave `cinc-datos`. En los datos, las asignaturas se siguen llamando `modulos` y la abreviatura `sigla`, para que las copias y la sincronización de versiones anteriores sigan valiendo.
+- `nota` es texto, `null` (pendiente) o un número (copias antiguas, que se muestran con el formato del idioma).
+- Las copias antiguas con reparto, horas, mínimos o porcentajes se cargan igual; esos campos se guardan pero no se usan.
 
-En `localStorage`, con la clave `cinc-datos`. Cada navegador y cada dispositivo tiene sus propios datos: no se sincronizan solos. Si alguien borra los datos del navegador, los pierde, por eso la app recuerda hacer una copia cuando hace más de un mes de la última.
+### Añadir un idioma
 
-## Cómo se calculan las medias
-
-- **Reparto del módulo (imprescindible):** cuánto valen los exámenes y cuánto las actividades en la nota del módulo (por ejemplo, 60 % y 40 %). Se indica al crear o editar el módulo. **Sin reparto, la media del módulo queda pendiente**, con un aviso y un botón para indicarlo. Si los dos suman menos de 100 (por ejemplo DIG, 35 % y 45 %), el resto aún no cuenta.
-- **Porcentaje de cada nota (opcional):** cuánto vale dentro de los exámenes o dentro de las actividades; los de un grupo suman 100 % (por ejemplo, tres actividades de 20 %, 30 % y 50 %). Si ninguna nota del grupo lo tiene, todas cuentan lo mismo. Si solo algunas lo tienen, las que no lo tienen no cuentan (la app no inventa lo que valen) y se avisa.
-- **Media de exámenes / actividades:** media ponderada de las notas puestas, en proporción. Si de 20 %, 30 % y 50 % solo hay nota de las dos primeras, la media se calcula con esas dos como si fueran el 100 % y la app indica «sobre el 50 % evaluado».
-- **Media del módulo:** se combinan las dos medias con el reparto del módulo. Si solo uno de los dos grupos tiene media, la del módulo es la de ese grupo y se marca como provisional, con el motivo. Un grupo que vale 0 % nunca cuenta.
-- **Parte evaluada de la nota final:** si se puede saber (los grupos con notas usan porcentajes), debajo de la media del módulo se indica qué parte de la nota final ya está evaluada.
-- **Nota mínima (opcional):** cada módulo puede tener una nota mínima en la media de exámenes y otra en la de actividades. Si una media no llega, el módulo sale como «Bajo el mínimo», en rojo, con un aviso: no se aprueba aunque la media dé 5 o más.
-- **¿Cuánto necesito?:** en cada módulo con reparto y notas pendientes, la app calcula qué media hace falta en lo que queda para sacar un 5 (o la nota que se elija, de 5 a 10). Usa solo las notas añadidas y sus porcentajes, y tiene en cuenta las notas mínimas. Una recuperación pendiente cuenta como algo que queda: su nota sustituirá a la original. Si es imposible o ya está asegurado, lo dice.
-- **Media del curso:** como la nota final oficial del ciclo en Catalunya, es la media de los módulos ponderada por sus horas. Si a algún módulo con media le faltan las horas, es una media simple y la app dice de qué módulos faltan. Las horas de la plantilla de DAW están vacías: hay que ponerlas a mano (no hay una fuente clara y única de las horas del plan actual).
-
-### Avisos
-
-- Pendiente: el módulo tiene notas pero no tiene reparto.
-- Hay notas puestas que no cuentan porque, en su grupo, otras sí tienen porcentaje y ellas no.
-- Los porcentajes de un grupo suman más del 100 %.
-- Todos los porcentajes de un grupo suman justo lo que vale el grupo en la nota final (por ejemplo 10 + 10 + 20 = 40 % en las actividades de un 60/40): seguramente se han puesto sobre la nota final y no dentro del grupo.
-- Un grupo vale 0 % en el reparto pero tiene notas.
-
-Las notas y los porcentajes aceptan coma o punto decimal (`8,5` o `8.5`).
+En `textos.js`, añade el código a `IDIOMAS` (nombre y configuración regional) y un bloque en `TEXTOS` con las mismas claves que `es`. La página de pruebas avisa si falta alguna clave.
 
 ## Sincronización (Firebase)
 
@@ -67,7 +52,7 @@ Con la sesión de Google iniciada (botón «Sincronizar»), los datos se guardan
 - `firebase-config.js`: la configuración del proyecto. Es pública; la seguridad la ponen las reglas.
 - `firestore.rules`: cada persona solo puede leer y escribir su propio documento.
 - El curso que se está viendo no se sincroniza: cada dispositivo puede mirar uno distinto.
-- La primera vez que se inicia sesión en un dispositivo con notas distintas de las de la cuenta, se pregunta cuáles usar. Las que se descartan se guardan en `cinc-datos-antes-sync`.
+- La primera vez que se inicia sesión en un dispositivo con notas distintas de las de la cuenta, sale «¿Qué notas quieres usar?» con cuántas hay en cada lado. Si se cierra sin elegir, se usan las de la cuenta. Las dos versiones se guardan en `cinc-datos-antes-sync` y `cinc-datos-cuenta-antes-sync`.
 - Si dos dispositivos cambian cosas a la vez sin conexión, se queda el último que sube.
 
 ### Crear el proyecto de Firebase
@@ -80,7 +65,7 @@ Con la sesión de Google iniciada (botón «Sincronizar»), los datos se guardan
 
 ## Pruebas
 
-Abre `pruebas.html` (en local o en la web publicada). Cada caso de cálculo sale en verde si da lo esperado y en rojo si no. Si cambias `calculos.js`, vuelve a abrirla.
+Abre `pruebas.html` (en local o en la web publicada). Cada caso sale en verde si da lo esperado y en rojo si no. Si cambias `calculos.js` o `textos.js`, vuelve a abrirla.
 
 ## Probar en el Mac
 
@@ -96,7 +81,7 @@ Y abre http://localhost:8000. Para pararlo: `Ctrl + C`.
 
 La web se publica con GitHub Pages desde la rama `main`. Al hacer push a `main`, en un minuto está en línea.
 
-Si modificas `index.html`, `styles.css` o `app.js`, sube el número de `CACHE` en `sw.js` (`cinc-v32` → `cinc-v33`). Las apps instaladas se actualizan solas la próxima vez que se abren con conexión.
+Si modificas cualquier archivo de la app, sube el número de `CACHE` en `sw.js` (`cinc-v40` → `cinc-v41`). Las apps instaladas se actualizan solas la próxima vez que se abren con conexión.
 
 ## Instalarla
 

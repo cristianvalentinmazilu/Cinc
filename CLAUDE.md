@@ -1,0 +1,22 @@
+# Cinc — estado del proyecto
+
+PWA sin servidor (localStorage) para apuntar notas de clase. Ver README.md para el uso y los archivos.
+
+## Enfoque actual (2026-12-01, v4.1)
+- Para **cualquier estudiante del mundo** (bachillerato, FP, universidad…). **Cinc no calcula medias**: solo registra y muestra notas.
+- Vocabulario: «asignatura» (en los datos sigue siendo `modulos`/`sigla` = abreviatura, por compatibilidad); vista «Todos» (antes «Ciclo»). Sin plantilla de DAW.
+- **Nota libre**: texto de hasta 20 caracteres («8,5», «B+», «Apto»), sin escala ni colores. Números de copias antiguas se muestran con `textoNota()` según el idioma.
+- **Idiomas** es/ca/en en `textos.js` (`t()`, `traducirPagina()`, `cambiarIdioma()`, evento `cinc:idioma`). HTML con `data-t`, `data-t-html`, `data-t-placeholder`, `data-t-aria`, `data-t-title`. Selector en el pie; se guarda en `cinc-idioma`.
+- Diseño v4.1: cabecera con logo + lema, menú «⋯» (sync, copia, idioma, acerca) y «+ Nota» (flotante en móvil ≤600 px). Asignaturas en **lista a la izquierda + detalle a la derecha** (≥900 px); en estrecho, lista o detalle a pantalla completa (`detalleAbierto`, `body.ver-detalle`, `history.pushState`). Detalle sin tabla: grupos «Por llegar» / «Con nota», fila = cajita de fecha + nombre/meta + nota grande en serif. Pie: solo créditos. Vista «Todos»: tarjetas de curso con fichas de abreviaturas.
+- Probar en el puerto 8041 (`cinc-pruebas` en launch.json), que no tiene sesión de sync.
+- Pie con créditos: «Web hecha por Cristian Mazilu» + Instagram (solo él).
+- Quitado antes: medias, reparto, %, mínimos, horas, «¿Cuánto necesito?», «Calcular media».
+
+## Al cambiar algo
+- Subir `CACHE` en sw.js y `VERSION` en app.js. Texto nuevo → clave en los tres idiomas de `textos.js`.
+- Abrir pruebas.html: todo en verde.
+
+## Cuidado con la sincronización
+- 2026-11-27: el panel de pruebas, con datos viejos, se conectó a la cuenta y sustituyó las notas. Se restauraron desde Chrome (copia en `cinc-copia-rescate-2026-11-27.json`, ignorada por git).
+- Arreglado (v3.2): al conectar un dispositivo con notas distintas, sale `#dialogo-elegir-notas` (no `confirm`) con cuántas notas hay en cada lado. Cerrar o Esc = usar las de la cuenta. Las dos versiones se guardan en localStorage (`cinc-datos-antes-sync` y `cinc-datos-cuenta-antes-sync`).
+- No probar guardados en el panel si está «Sincronizado» (sube a la cuenta real).
