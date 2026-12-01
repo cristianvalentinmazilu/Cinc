@@ -2,7 +2,7 @@
 
 Cinc es una app web (PWA) para que cualquier estudiante (instituto, bachillerato, FP, universidad…, de cualquier país) apunte sus notas de clase y las tenga siempre a mano. Cada persona crea sus cursos y asignaturas y añade sus notas. **No calcula medias:** los criterios de evaluación cambian en cada clase y en cada centro. Está en castellano, catalán e inglés. Los datos se guardan en el dispositivo (`localStorage`) y, si se quiere, en la cuenta de Google para sincronizarlos.
 
-Web: https://cristianvalentinmazilumoya.github.io/Cinc./
+Web: https://cristianvalentinmazilu.github.io/Cinc./
 
 ## Archivos
 
@@ -59,7 +59,7 @@ Con la sesión de Google iniciada (botón «Sincronizar»), los datos se guardan
 
 1. En https://console.firebase.google.com, «Crear un proyecto» (sin Google Analytics).
 2. **Authentication → Método de acceso → Google → Habilitar.**
-3. **Authentication → Configuración → Dominios autorizados → Añadir dominio:** `cristianvalentinmazilumoya.github.io`.
+3. **Authentication → Configuración → Dominios autorizados → Añadir dominio:** `cristianvalentinmazilu.github.io`.
 4. **Firestore Database → Crear base de datos** (ubicación `europe-west`, modo producción). En **Reglas**, pega el contenido de `firestore.rules` y publica.
 5. **Configuración del proyecto → Tus apps → Web (`</>`)**: registra la app «Cinc» y copia el objeto `firebaseConfig` en `firebase-config.js`.
 
