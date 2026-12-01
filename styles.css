@@ -1,10 +1,16 @@
 /* ---------- Colores (modo claro) ---------- */
+/* El tema se elige en el menú «⋯»: automático (el del sistema), claro u oscuro.
+   Si se elige uno, va en <html data-tema="claro|oscuro">. */
 :root {
-  --fondo: #F6F8FA;
+  color-scheme: light;
+  /* El fondo, algo más oscuro que los bloques, y los bloques con sombra suave,
+     para que en el modo claro se distinga bien qué es fondo y qué es bloque */
+  --fondo: #EDF1F5;
   --superficie: #FFFFFF;
   --texto: #16263D;
   --texto-suave: #5B6878;
-  --borde: #E1E7EE;
+  --borde: #DCE3EA;
+  --sombra: 0 1px 2px rgba(22, 38, 61, .06), 0 4px 14px rgba(22, 38, 61, .05);
   --acento: #16263D;   /* azul noche del logo */
   --sobre-acento: #FFFFFF;   /* texto encima del acento */
   --punto: #E0B23B;    /* amarillo mostaza: punto del título, actividades y foco */
@@ -21,9 +27,10 @@
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* ---------- Modo oscuro (según el sistema) ---------- */
+/* ---------- Modo oscuro: el del sistema (si no se ha elegido claro) o elegido a mano ---------- */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
     --fondo: #0F1722;
     --superficie: #17212F;
     --texto: #E8EEF5;
@@ -33,12 +40,34 @@
     --esqueleto: #223042;
     --acento: #E8EEF5;
     --sobre-acento: #0F1722;
+    --sombra: none;
+    --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239AA7B5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
     --ambar: #E3A948;
     --rojo: #F06C6C;
     --gris: #8E9BAA;
     --texto-pastilla: #0F1722;
   }
+}
+
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --fondo: #0F1722;
+  --superficie: #17212F;
+  --texto: #E8EEF5;
+  --texto-suave: #9AA7B5;
+  --borde: #263345;
+  --pista: #2A3748;
+  --esqueleto: #223042;
+  --acento: #E8EEF5;
+  --sobre-acento: #0F1722;
+  --sombra: none;
+  --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239AA7B5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  --ambar: #E3A948;
+  --rojo: #F06C6C;
+  --gris: #8E9BAA;
+  --texto-pastilla: #0F1722;
 }
 
 * { box-sizing: border-box; }
@@ -92,6 +121,7 @@ h1 .punto { color: var(--punto); }
 .resumen strong { color: var(--texto); }
 
 .aviso {
+  box-shadow: var(--sombra);
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-left: 4px solid var(--ambar);
@@ -119,6 +149,7 @@ h1 .punto { color: var(--punto); }
 }
 
 .tarjeta {
+  box-shadow: var(--sombra);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -289,6 +320,7 @@ h1 .punto { color: var(--punto); }
 
 /* ---------- Primer uso ---------- */
 .bienvenida {
+  box-shadow: var(--sombra);
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: 12px;
@@ -445,6 +477,7 @@ h1 .punto { color: var(--punto); }
 }
 
 .proxima {
+  box-shadow: var(--sombra);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -492,11 +525,6 @@ h1 .punto { color: var(--punto); }
   --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235B6878' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --flecha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239AA7B5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  }
-}
 
 .campo input,
 .campo select {
@@ -719,6 +747,7 @@ h1 .punto { color: var(--punto); }
 
 /* La lista va en un bloque igual que el del detalle, empezando a la misma altura */
 .columna-lista {
+  box-shadow: var(--sombra);
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: 16px;
@@ -809,6 +838,7 @@ h1 .punto { color: var(--punto); }
 
 /* ---------- Detalle de la asignatura ---------- */
 .detalle {
+  box-shadow: var(--sombra);
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: 16px;

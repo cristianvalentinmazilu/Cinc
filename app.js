@@ -4,7 +4,7 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.2';
+const VERSION = '4.3';
 
 // Dónde se guardan los datos (localStorage del navegador)
 const CLAVE = 'cinc-datos';
@@ -1169,9 +1169,52 @@ selectorIdioma.innerHTML = Object.entries(IDIOMAS)
 selectorIdioma.value = idioma;
 selectorIdioma.addEventListener('change', () => cambiarIdioma(selectorIdioma.value));
 
+// ---------- Tema (claro / oscuro) ----------
+
+// «auto» sigue al sistema; «claro» u «oscuro» se guardan en este dispositivo.
+// El <script> del <head> de index.html lo aplica antes de pintar la página.
+const CLAVE_TEMA = 'cinc-tema';
+const COLOR_BARRA = { claro: '#EDF1F5', oscuro: '#0F1722' };   // barra del navegador en el móvil
+const selectorTema = document.getElementById('selector-tema');
+
+function temaGuardado() {
+  try {
+    const tema = localStorage.getItem(CLAVE_TEMA);
+    return tema === 'claro' || tema === 'oscuro' ? tema : 'auto';
+  } catch (e) { return 'auto'; }
+}
+
+function aplicarTema(tema) {
+  if (tema === 'auto') delete document.documentElement.dataset.tema;
+  else document.documentElement.dataset.tema = tema;
+  // Las dos etiquetas theme-color: las del sistema, o las dos con el color del tema elegido
+  const [claro, oscuro] = document.querySelectorAll('meta[name="theme-color"]');
+  claro.content = tema === 'oscuro' ? COLOR_BARRA.oscuro : COLOR_BARRA.claro;
+  oscuro.content = tema === 'claro' ? COLOR_BARRA.claro : COLOR_BARRA.oscuro;
+}
+
+function pintarSelectorTema() {
+  selectorTema.innerHTML = ['auto', 'claro', 'oscuro']
+    .map(tema => `<option value="${tema}">${t('tema.' + tema)}</option>`).join('');
+  selectorTema.value = temaGuardado();
+}
+
+selectorTema.addEventListener('change', () => {
+  const tema = selectorTema.value;
+  try {
+    if (tema === 'auto') localStorage.removeItem(CLAVE_TEMA);
+    else localStorage.setItem(CLAVE_TEMA, tema);
+  } catch (e) { /* sin almacenamiento: solo para esta visita */ }
+  aplicarTema(tema);
+});
+
+aplicarTema(temaGuardado());
+pintarSelectorTema();
+
 // Al cambiar de idioma se vuelve a pintar todo lo que se genera desde aquí
 window.addEventListener('cinc:idioma', () => {
   pintarTodo();
+  pintarSelectorTema();
   if (dialogoNota.open) {   // título y desplegables del formulario abierto
     document.getElementById('titulo-nota').textContent = idEditando ? t('nota.editar') : t('nota.nueva');
     rellenarRecuperaciones(formNota.recuperaDe.value);

@@ -29,6 +29,7 @@ Web: https://cristianvalentinmazilu.github.io/Cinc./
 7. **Copia de seguridad:** menú «⋯» → «Copia de seguridad». Descargar, compartir (en el móvil) o cargar una copia. «Descargar asignaturas sin notas» sirve para pasar las asignaturas a un compañero.
 8. **Deshacer:** al borrar una nota, una asignatura o un curso sale «Deshacer» durante 8 segundos.
 9. **Idioma:** en el menú «⋯», Castellano / Català / English. La primera vez se elige según el idioma del dispositivo (catalán → ca; castellano, gallego o euskera → es; el resto → en). Se guarda en `cinc-idioma`, por dispositivo.
+10. **Tema:** en el menú «⋯», Automático (el del sistema), Claro u Oscuro. Se guarda en `cinc-tema`, por dispositivo.
 
 En el ordenador, las flechas ← → del detalle pasan de una asignatura a otra. Para cambiar el orden, arrastra una asignatura de la lista sobre otra.
 

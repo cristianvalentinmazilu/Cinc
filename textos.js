@@ -67,6 +67,10 @@ const TEXTOS = {
 
     'menu.aria': 'Más opciones',
     'menu.copia': 'Copia de seguridad',
+    'menu.tema': 'Tema',
+    'tema.auto': 'Automático',
+    'tema.claro': 'Claro',
+    'tema.oscuro': 'Oscuro',
     'boton.nota': 'Nota',
     'asig.cuenta': v => v.notas + v.porLlegar === 0 ? 'Sin notas aún'
       : [v.notas > 0 ? `${v.notas} ${v.notas === 1 ? 'nota' : 'notas'}` : '', v.porLlegar > 0 ? `${v.porLlegar} por llegar` : ''].filter(Boolean).join(' · '),
@@ -257,6 +261,10 @@ const TEXTOS = {
 
     'menu.aria': 'Més opcions',
     'menu.copia': 'Còpia de seguretat',
+    'menu.tema': 'Tema',
+    'tema.auto': 'Automàtic',
+    'tema.claro': 'Clar',
+    'tema.oscuro': 'Fosc',
     'boton.nota': 'Nota',
     'asig.cuenta': v => v.notas + v.porLlegar === 0 ? 'Encara no hi ha notes'
       : [v.notas > 0 ? `${v.notas} ${v.notas === 1 ? 'nota' : 'notes'}` : '', v.porLlegar > 0 ? `${v.porLlegar} per arribar` : ''].filter(Boolean).join(' · '),
@@ -447,6 +455,10 @@ const TEXTOS = {
 
     'menu.aria': 'More options',
     'menu.copia': 'Backup',
+    'menu.tema': 'Theme',
+    'tema.auto': 'Automatic',
+    'tema.claro': 'Light',
+    'tema.oscuro': 'Dark',
     'boton.nota': 'Grade',
     'asig.cuenta': v => v.notas + v.porLlegar === 0 ? 'No grades yet'
       : [v.notas > 0 ? `${v.notas} ${v.notas === 1 ? 'grade' : 'grades'}` : '', v.porLlegar > 0 ? `${v.porLlegar} to come` : ''].filter(Boolean).join(' · '),

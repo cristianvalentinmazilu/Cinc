@@ -8,8 +8,15 @@
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#EDF1F5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0F1722" media="(prefers-color-scheme: dark)">
+  <!-- Tema elegido (claro u oscuro) antes de pintar, para que no parpadee -->
+  <script>
+    try {
+      const tema = localStorage.getItem('cinc-tema');
+      if (tema === 'claro' || tema === 'oscuro') document.documentElement.dataset.tema = tema;
+    } catch (e) { /* sin almacenamiento: el del sistema */ }
+  </script>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -38,6 +45,10 @@
             <label class="menu-item menu-idioma">
               <span data-t="pie.idioma">Idioma</span>
               <select id="selector-idioma"></select>
+            </label>
+            <label class="menu-item menu-idioma">
+              <span data-t="menu.tema">Tema</span>
+              <select id="selector-tema"></select>
             </label>
             <button type="button" id="boton-acerca" class="menu-item" data-t="pie.acerca">Acerca de Cinc</button>
           </div>

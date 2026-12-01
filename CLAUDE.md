@@ -2,13 +2,14 @@
 
 PWA sin servidor (localStorage) para apuntar notas de clase. Ver README.md para el uso y los archivos.
 
-## Enfoque actual (2026-12-01, v4.2)
+## Enfoque actual (2026-12-01, v4.3)
 - Para **cualquier estudiante del mundo** (bachillerato, FP, universidad…). **Cinc no calcula medias**: solo registra y muestra notas.
 - Vocabulario: «asignatura» (en los datos sigue siendo `modulos`/`sigla` = abreviatura, por compatibilidad); vista «Todos» (antes «Ciclo»). Sin plantilla de DAW.
 - **Nota libre**: texto de hasta 20 caracteres («8,5», «B+», «Apto»), sin escala ni colores. Números de copias antiguas se muestran con `textoNota()` según el idioma.
 - **Idiomas** es/ca/en en `textos.js` (`t()`, `traducirPagina()`, `cambiarIdioma()`, evento `cinc:idioma`). HTML con `data-t`, `data-t-html`, `data-t-placeholder`, `data-t-aria`, `data-t-title`. Selector en el pie; se guarda en `cinc-idioma`.
 - Diseño (v4.1–4.2): cabecera con logo + lema, menú «⋯» (sync, copia, idioma, acerca) y «+ Nota» (flotante en móvil ≤600 px). Asignaturas en **lista a la izquierda + detalle a la derecha** (≥900 px), los dos en bloques con la misma altura (grid `align-items: stretch`, sin scroll interno); en estrecho, lista o detalle a pantalla completa (`detalleAbierto`, `body.ver-detalle`, `history.pushState`). Detalle sin tabla: grupos «Por llegar» / «Con nota», fila = cajita de fecha + nombre/meta + nota grande en serif. Pie: solo créditos. Vista «Todos»: tarjetas de curso con fichas de abreviaturas.
 - Probar en el puerto 8041 (`cinc-pruebas` en launch.json), que no tiene sesión de sync.
+- Tema (v4.3): menú ⋯ → Tema: Automático / Claro / Oscuro. Se guarda en `cinc-tema`; un `<script>` en el `<head>` pone `data-tema` en `<html>` antes de pintar. CSS: colores oscuros en `@media (prefers-color-scheme: dark) :root:not([data-tema="claro"])` y en `:root[data-tema="oscuro"]`. En claro, fondo `#EDF1F5` y bloques blancos con `--sombra`.
 - Pie con créditos: «Web hecha por Cristian Mazilu» + Instagram (solo él).
 - Quitado antes: medias, reparto, %, mínimos, horas, «¿Cuánto necesito?», «Calcular media».
 
