@@ -116,6 +116,7 @@ const TEXTOS = {
 
     'curso.nuevo': 'Nuevo curso',
     'curso.editar': 'Editar curso',
+    'curso.eliminar': 'Eliminar curso',
     'curso.nombrePh': 'Ej.: 1.º de bachillerato',
     'curso.ayuda': 'Cada curso tiene sus propias asignaturas. Con dos o más cursos, en «Todos» se ven juntos.',
     'error.curso': 'Escribe un nombre para el curso (por ejemplo, 1.º de bachillerato).',
@@ -310,6 +311,7 @@ const TEXTOS = {
 
     'curso.nuevo': 'Curs nou',
     'curso.editar': 'Edita el curs',
+    'curso.eliminar': 'Elimina el curs',
     'curso.nombrePh': 'P. ex.: 1r de batxillerat',
     'curso.ayuda': 'Cada curs té les seves pròpies assignatures. Amb dos cursos o més, a «Tots» es veuen junts.',
     'error.curso': 'Escriu un nom per al curs (per exemple, 1r de batxillerat).',
@@ -504,6 +506,7 @@ const TEXTOS = {
 
     'curso.nuevo': 'New year',
     'curso.editar': 'Edit year',
+    'curso.eliminar': 'Delete year',
     'curso.nombrePh': 'E.g.: Year 12, 2nd semester',
     'curso.ayuda': 'Each year has its own subjects. With two or more years, “All” shows them together.',
     'error.curso': 'Write a name for the year (for example, Year 12).',

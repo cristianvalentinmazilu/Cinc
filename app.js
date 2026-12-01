@@ -4,7 +4,7 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.3';
+const VERSION = '4.4';
 
 // Dónde se guardan los datos (localStorage del navegador)
 const CLAVE = 'cinc-datos';
@@ -339,8 +339,8 @@ function pintarDetalle() {
         <button type="button" class="boton" data-accion="editar-modulo">${t('detalle.editar')}</button>
       </div>
     </div>
-    ${htmlGrupoNotas(t('grupo.porLlegar'), porLlegar)}
     ${htmlGrupoNotas(t('grupo.conNota'), conNota)}
+    ${htmlGrupoNotas(t('grupo.porLlegar'), porLlegar)}
     ${m.actividades.length === 0 ? `<p class="detalle-vacio">${t('detalle.vacio')}</p>` : ''}
     <button type="button" class="boton boton-primario anadir-en-modulo" data-accion="nueva-nota-modulo">
       ${t('detalle.anadir', { abrev: escapar(m.sigla) })}
@@ -775,8 +775,8 @@ function abrirCurso(idCurso) {
   const curso = datos.cursos.find(c => c.id === idCurso);
   document.getElementById('titulo-curso').textContent = curso ? t('curso.editar') : t('curso.nuevo');
   formCurso.nombre.value = curso ? curso.nombre : '';
-  // No se puede borrar el único curso
-  document.getElementById('borrar-curso').hidden = !curso || datos.cursos.length === 1;
+  // «Eliminar curso» sale siempre al editar (también si es el único)
+  document.getElementById('borrar-curso').hidden = !curso;
   document.getElementById('error-curso').textContent = '';
   dialogoCurso.showModal();
   formCurso.nombre.focus();
@@ -817,6 +817,8 @@ document.getElementById('borrar-curso').addEventListener('click', () => {
   datos.notas = datos.notas.filter(n => !suyos.some(m => m.id === n.moduloId));
   datos.modulos = datos.modulos.filter(m => m.cursoId !== curso.id);
   datos.cursos = datos.cursos.filter(c => c.id !== curso.id);
+  // Siempre tiene que haber un curso: si era el último, queda uno vacío
+  if (datos.cursos.length === 0) datos.cursos.push({ id: nuevoId(), nombre: t('curso.porDefecto') });
   datos.cursoActual = datos.cursos[0].id;
   guardar();
   pintarTodo();
