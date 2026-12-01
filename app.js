@@ -4,7 +4,7 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.1';
+const VERSION = '4.2';
 
 // Dónde se guardan los datos (localStorage del navegador)
 const CLAVE = 'cinc-datos';
@@ -283,7 +283,7 @@ function htmlFilaNota(a) {
   return `
     <li>
       <button type="button" class="fila-nota ${a.nota === null ? 'sin-nota' : ''} ${a.recuperadaCon ? 'recuperada' : ''}"
-              data-id="${a.id}" title="${t('detalle.editarNota')}">
+              data-id="${a.id}">
         ${fecha}
         <span class="fila-texto">
           <span class="fila-nombre">${escapar(a.actividad)}</span>
