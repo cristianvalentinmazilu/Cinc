@@ -4,7 +4,7 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.4';
+const VERSION = '4.5';
 
 // Dónde se guardan los datos (localStorage del navegador)
 const CLAVE = 'cinc-datos';

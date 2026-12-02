@@ -739,8 +739,12 @@ h1 .punto { color: var(--punto); }
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
     gap: 24px;
-    align-items: stretch;   /* la lista y el detalle, siempre de la misma altura */
+    align-items: start;
   }
+
+  /* La lista tiene siempre la altura de su contenido. El detalle se alarga
+     hasta la altura de la lista si es más bajo, pero si es más alto no la estira. */
+  .curso-vista .detalle { align-self: stretch; }
 
   .asig-flecha, .boton-volver { display: none; }
 }
