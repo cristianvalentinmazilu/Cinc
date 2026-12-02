@@ -2,7 +2,7 @@
 
 Cinc es una app web (PWA) para que cualquier estudiante (instituto, bachillerato, FP, universidad…, de cualquier país) apunte sus notas de clase y las tenga siempre a mano. Cada persona crea sus cursos y asignaturas y añade sus notas. **No calcula medias:** los criterios de evaluación cambian en cada clase y en cada centro. Está en castellano, catalán e inglés. Los datos se guardan en el dispositivo (`localStorage`) y, si se quiere, en la cuenta de Google para sincronizarlos.
 
-Web: https://cristianvalentinmazilu.github.io/Cinc./
+Web: https://cristianvalentinmazilu.github.io/Cinc/
 
 ## Archivos
 

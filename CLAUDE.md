@@ -1,6 +1,7 @@
 # Cinc — estado del proyecto
 
 PWA sin servidor (localStorage) para apuntar notas de clase. Ver README.md para el uso y los archivos.
+Web: GitHub Pages en https://cristianvalentinmazilu.github.io/Cinc/ (repo renombrado de `Cinc.` a `Cinc` el 2026-12-02; se decidió seguir en GitHub Pages y no pasar a Cloudflare porque cambiar de dominio borra el localStorage).
 
 ## Enfoque actual (2026-12-01, v4.4)
 - Para **cualquier estudiante del mundo** (bachillerato, FP, universidad…). **Cinc no calcula medias**: solo registra y muestra notas.
