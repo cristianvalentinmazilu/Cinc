@@ -31,6 +31,8 @@ Web: https://cristianvalentinmazilu.github.io/Cinc/
 9. **Idioma:** en el menú «⋯», Castellano / Català / English. La primera vez se elige según el idioma del dispositivo (catalán → ca; castellano, gallego o euskera → es; el resto → en). Se guarda en `cinc-idioma`, por dispositivo.
 10. **Tema:** en el menú «⋯», Automático (el del sistema), Claro u Oscuro. Se guarda en `cinc-tema`, por dispositivo.
 
+Cinc tiene animaciones cortas (al cambiar de asignatura, abrir ventanas, guardar una nota…) que se desactivan solas si el sistema tiene activado «Reducir movimiento».
+
 En el ordenador, las flechas ← → del detalle pasan de una asignatura a otra. Para cambiar el orden, arrastra una asignatura de la lista sobre otra.
 
 Al cargar una copia se comprueba cada dato (notas de hasta 20 caracteres, fechas, asignaturas que existen…). Si algo no es válido, no se carga nada y se dice qué falla.

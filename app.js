@@ -4,7 +4,7 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.5';
+const VERSION = '4.6';
 
 // Dónde se guardan los datos (localStorage del navegador)
 const CLAVE = 'cinc-datos';
@@ -191,6 +191,47 @@ function modulosVisibles() {
 }
 
 
+// ---------- Movimiento ----------
+
+// Si el sistema pide «Reducir movimiento», no se espera a ninguna animación
+const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// Pone data-saliendo (el CSS anima la salida) y, cuando acaba la animación del
+// propio elemento (o pasado «espera», por si no llega), llama a «fin».
+// Si se vuelve a mostrar antes, cancelarSalida() lo deja como estaba.
+function animarSalida(elemento, fin, espera = 300) {
+  cancelarSalida(elemento);
+  if (sinMovimiento.matches) { fin(); return; }
+  let activo = true;
+  const terminar = evento => {
+    if (!activo || (evento && evento.target !== elemento)) return;   // animaciones de los hijos, no
+    limpiar();
+    fin();
+  };
+  const reloj = setTimeout(terminar, espera);
+  const limpiar = () => {
+    activo = false;
+    clearTimeout(reloj);
+    elemento.removeEventListener('animationend', terminar);
+    delete elemento.dataset.saliendo;
+    elemento.cancelarSalida = null;
+  };
+  elemento.cancelarSalida = limpiar;
+  elemento.dataset.saliendo = '';
+  elemento.addEventListener('animationend', terminar);
+}
+
+function cancelarSalida(elemento) {
+  if (elemento.cancelarSalida) elemento.cancelarSalida();
+}
+
+// Cierra un diálogo con su animación de salida
+function cerrarDialogo(dialogo) {
+  if (!dialogo.open || 'saliendo' in dialogo.dataset) return;
+  animarSalida(dialogo, () => dialogo.close());
+}
+
+
 // ---------- Pintar la página ----------
 
 // Debajo del título, siempre el lema
@@ -269,6 +310,13 @@ function partesFecha(iso) {
 }
 
 // Una nota como fila: fecha a la izquierda, nombre y detalles en medio y la nota a la derecha
+// Orden de aparición de cada elemento del detalle (para el escalonado)
+let ordenAparicion = 0;
+const aparece = () => `aparece" style="--i: ${Math.min(ordenAparicion++, 12)}`;
+
+// Nota recién guardada: su fila hace un destello al pintarse
+let notaDestacada = null;
+
 function htmlFilaNota(a) {
   const fecha = a.fecha
     ? (({ dia, mes }) => `<span class="fecha-caja"><span class="fecha-dia">${dia}</span><span class="fecha-mes">${escapar(mes)}</span></span>`)(partesFecha(a.fecha))
@@ -281,8 +329,8 @@ function htmlFilaNota(a) {
   if (a.comentario) meta.push(a.comentario);
 
   return `
-    <li>
-      <button type="button" class="fila-nota ${a.nota === null ? 'sin-nota' : ''} ${a.recuperadaCon ? 'recuperada' : ''}"
+    <li class="${aparece()}">
+      <button type="button" class="fila-nota ${a.nota === null ? 'sin-nota' : ''} ${a.recuperadaCon ? 'recuperada' : ''} ${a.id === notaDestacada ? 'destacada' : ''}"
               data-id="${a.id}">
         ${fecha}
         <span class="fila-texto">
@@ -297,9 +345,11 @@ function htmlFilaNota(a) {
 function htmlGrupoNotas(titulo, notas) {
   if (notas.length === 0) return '';
   return `
-    <h3 class="grupo-titulo">${titulo} <span class="grupo-cuenta">${notas.length}</span></h3>
+    <h3 class="grupo-titulo ${aparece()}">${titulo} <span class="grupo-cuenta">${notas.length}</span></h3>
     <ul class="lista-notas">${notas.map(htmlFilaNota).join('')}</ul>`;
 }
+
+let ultimaPintada = null;   // última asignatura pintada en el detalle
 
 function pintarDetalle() {
   const detalle = document.getElementById('detalle');
@@ -309,9 +359,15 @@ function pintarDetalle() {
 
   if (!m) {
     detalle.hidden = true;
+    ultimaPintada = null;
     return;
   }
   detalle.hidden = false;
+
+  // Solo se anima la entrada al cambiar de asignatura, no al repintar la misma
+  detalle.classList.toggle('entrando', m.id !== ultimaPintada);
+  ultimaPintada = m.id;
+  ordenAparicion = 0;
 
   const porLlegar = ordenarPorLlegar(m.actividades.filter(a => a.nota === null));
   const conNota = ordenarNotas(m.actividades.filter(a => a.nota !== null));
@@ -324,7 +380,7 @@ function pintarDetalle() {
     <button type="button" class="boton-volver" data-accion="volver">
       <span aria-hidden="true">←</span> ${t('detalle.volver')}
     </button>
-    <div class="detalle-cabecera">
+    <div class="detalle-cabecera ${aparece()}">
       <div class="detalle-titulo">
         <span class="sigla">${escapar(m.sigla)}</span>
         <h2>${escapar(m.nombre)}</h2>
@@ -341,15 +397,28 @@ function pintarDetalle() {
     </div>
     ${htmlGrupoNotas(t('grupo.conNota'), conNota)}
     ${htmlGrupoNotas(t('grupo.porLlegar'), porLlegar)}
-    ${m.actividades.length === 0 ? `<p class="detalle-vacio">${t('detalle.vacio')}</p>` : ''}
-    <button type="button" class="boton boton-primario anadir-en-modulo" data-accion="nueva-nota-modulo">
+    ${m.actividades.length === 0 ? `<p class="detalle-vacio ${aparece()}">${t('detalle.vacio')}</p>` : ''}
+    <button type="button" class="boton boton-primario anadir-en-modulo ${aparece()}" data-accion="nueva-nota-modulo">
       ${t('detalle.anadir', { abrev: escapar(m.sigla) })}
     </button>`;
+
+  // La nota recién guardada: destello y, si no se ve, se lleva a la vista
+  if (notaDestacada) {
+    const fila = detalle.querySelector('.fila-nota.destacada');
+    notaDestacada = null;
+    if (fila) {
+      const caja = fila.getBoundingClientRect();
+      if (caja.top < 0 || caja.bottom > window.innerHeight) {
+        fila.scrollIntoView({ block: 'nearest', behavior: sinMovimiento.matches ? 'auto' : 'smooth' });
+      }
+    }
+  }
 }
 
 // Abre una asignatura. En el móvil, el detalle ocupa la pantalla y el «atrás»
 // del navegador vuelve a la lista.
 function abrirAsignatura(id) {
+  cancelarSalida(document.getElementById('detalle'));
   idSeleccionado = id;
   if (pantallaEstrecha.matches) {
     if (!detalleAbierto) history.pushState({ cincDetalle: true }, '');
@@ -361,14 +430,18 @@ function abrirAsignatura(id) {
 }
 
 function cerrarAsignatura() {
-  if (history.state && history.state.cincDetalle) history.back();   // el popstate lo cierra
-  else { detalleAbierto = false; pintarDetalle(); }
+  if (history.state && history.state.cincDetalle) { history.back(); return; }   // el popstate lo cierra
+  const detalle = document.getElementById('detalle');
+  animarSalida(detalle, () => { detalleAbierto = false; pintarDetalle(); }, 250);
 }
 
 window.addEventListener('popstate', () => {
   if (!detalleAbierto) return;
-  detalleAbierto = false;
-  pintarDetalle();
+  const detalle = document.getElementById('detalle');
+  const cerrar = () => { detalleAbierto = false; pintarDetalle(); };
+  // En el móvil, el detalle sale hacia la derecha antes de volver a la lista
+  if (pantallaEstrecha.matches && !detalle.hidden) animarSalida(detalle, cerrar, 250);
+  else cerrar();
 });
 
 // Al pasar de móvil a ancho (girar la tableta, cambiar el tamaño), se ven las dos columnas
@@ -555,14 +628,18 @@ let temporizadorDeshacer = null;
 function ofrecerDeshacer(texto, antes) {
   copiaParaDeshacer = antes;
   document.getElementById('deshacer-texto').textContent = texto;
-  document.getElementById('deshacer').hidden = false;
+  const aviso = document.getElementById('deshacer');
+  cancelarSalida(aviso);
+  aviso.hidden = false;
   clearTimeout(temporizadorDeshacer);
   temporizadorDeshacer = setTimeout(ocultarDeshacer, 8000);
 }
 
 function ocultarDeshacer() {
   copiaParaDeshacer = null;
-  document.getElementById('deshacer').hidden = true;
+  clearTimeout(temporizadorDeshacer);
+  const aviso = document.getElementById('deshacer');
+  if (!aviso.hidden) animarSalida(aviso, () => { aviso.hidden = true; }, 250);
 }
 
 document.getElementById('boton-deshacer').addEventListener('click', () => {
@@ -668,14 +745,17 @@ formNota.addEventListener('submit', evento => {
 
   if (idEditando) {
     Object.assign(datos.notas.find(n => n.id === idEditando), valores);
+    notaDestacada = idEditando;
   } else {
-    datos.notas.push({ id: nuevoId(), ...valores });
+    const nueva = { id: nuevoId(), ...valores };
+    datos.notas.push(nueva);
+    notaDestacada = nueva.id;
   }
 
   idSeleccionado = valores.moduloId;
   guardar();
   pintarTodo();
-  dialogoNota.close();
+  cerrarDialogo(dialogoNota);
   recordarCopia();
 });
 
@@ -689,7 +769,7 @@ document.getElementById('borrar-nota').addEventListener('click', () => {
   }
   guardar();
   pintarTodo();
-  dialogoNota.close();
+  cerrarDialogo(dialogoNota);
   ofrecerDeshacer(t('borrada.nota', { nombre: nota.actividad }), antes);
 });
 
@@ -746,7 +826,7 @@ formModulo.addEventListener('submit', evento => {
   datos.cursoActual = valores.cursoId;
   guardar();
   pintarTodo();
-  dialogoModulo.close();
+  cerrarDialogo(dialogoModulo);
 });
 
 document.getElementById('borrar-modulo').addEventListener('click', () => {
@@ -759,7 +839,7 @@ document.getElementById('borrar-modulo').addEventListener('click', () => {
   datos.notas = datos.notas.filter(n => n.moduloId !== idEditando);
   guardar();
   pintarTodo();
-  dialogoModulo.close();
+  cerrarDialogo(dialogoModulo);
   ofrecerDeshacer(t('borrada.asig', { abrev: modulo.sigla }), antes);
 });
 
@@ -804,7 +884,7 @@ formCurso.addEventListener('submit', evento => {
   }
   guardar();
   pintarTodo();
-  dialogoCurso.close();
+  cerrarDialogo(dialogoCurso);
 });
 
 document.getElementById('borrar-curso').addEventListener('click', () => {
@@ -822,7 +902,7 @@ document.getElementById('borrar-curso').addEventListener('click', () => {
   datos.cursoActual = datos.cursos[0].id;
   guardar();
   pintarTodo();
-  dialogoCurso.close();
+  cerrarDialogo(dialogoCurso);
   ofrecerDeshacer(t('borrado.curso', { nombre: curso.nombre }), antes);
 });
 
@@ -931,7 +1011,7 @@ function cargarModulos(lista) {
   datos.cursoActual = curso.id;
   guardar();
   pintarTodo();
-  if (dialogoCopia.open) dialogoCopia.close();
+  cerrarDialogo(dialogoCopia);
   ofrecerDeshacer(t('copia.asignaturasCargadas', { nuevas: nuevos, actualizadas: actualizados, curso: curso.nombre }), antes);
 }
 
@@ -1022,7 +1102,7 @@ async function importar(archivo) {
   idSeleccionado = null;
   guardar();
   pintarTodo();
-  if (dialogoCopia.open) dialogoCopia.close();
+  cerrarDialogo(dialogoCopia);
   ofrecerDeshacer(t('copia.cargada', { asignaturas: datos.modulos.length, notas: datos.notas.length }), antes);
 }
 
@@ -1137,20 +1217,28 @@ const botonMenu = document.getElementById('boton-menu');
 const menuOpciones = document.getElementById('menu-opciones');
 
 function mostrarMenu(abrir) {
-  menuOpciones.hidden = !abrir;
   botonMenu.setAttribute('aria-expanded', String(abrir));
-  if (abrir) menuOpciones.querySelector('button:not([hidden]), select').focus();
+  if (abrir) {
+    cancelarSalida(menuOpciones);
+    menuOpciones.hidden = false;
+    menuOpciones.querySelector('button:not([hidden]), select').focus();
+  } else if (!menuOpciones.hidden) {
+    animarSalida(menuOpciones, () => { menuOpciones.hidden = true; }, 200);
+  }
 }
 
-botonMenu.addEventListener('click', () => mostrarMenu(menuOpciones.hidden));
+// Abierto = visible y sin estar cerrándose
+const menuAbierto = () => !menuOpciones.hidden && !('saliendo' in menuOpciones.dataset);
+
+botonMenu.addEventListener('click', () => mostrarMenu(!menuAbierto()));
 menuOpciones.addEventListener('click', evento => {
   if (evento.target.closest('button')) mostrarMenu(false);
 });
 document.addEventListener('click', evento => {
-  if (!menuOpciones.hidden && !evento.target.closest('.menu')) mostrarMenu(false);
+  if (menuAbierto() && !evento.target.closest('.menu')) mostrarMenu(false);
 });
 document.addEventListener('keydown', evento => {
-  if (evento.key === 'Escape' && !menuOpciones.hidden) {
+  if (evento.key === 'Escape' && menuAbierto()) {
     mostrarMenu(false);
     botonMenu.focus();
   }
@@ -1158,7 +1246,15 @@ document.addEventListener('keydown', evento => {
 
 // Botones «Cancelar» de los diálogos
 document.querySelectorAll('[data-cerrar]').forEach(boton => {
-  boton.addEventListener('click', () => boton.closest('dialog').close());
+  boton.addEventListener('click', () => cerrarDialogo(boton.closest('dialog')));
+});
+
+// Esc también cierra con la animación
+document.querySelectorAll('dialog').forEach(dialogo => {
+  dialogo.addEventListener('cancel', evento => {
+    evento.preventDefault();
+    cerrarDialogo(dialogo);
+  });
 });
 
 
