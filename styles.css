@@ -263,6 +263,12 @@ h1 .punto { color: var(--punto); }
 
 .icono-instagram { width: 14px; height: 14px; display: block; flex-shrink: 0; }
 
+/* «Invítame a un café», al lado de los créditos */
+.creditos { flex-wrap: wrap; row-gap: 8px; }
+.donar { display: inline-flex; align-items: center; gap: 5px; }
+.separador { opacity: .6; margin: 0 4px; }
+.icono-cafe { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+
 /* ---------- Móvil ---------- */
 @media (max-width: 600px) {
   .pagina { padding-top: 20px; }

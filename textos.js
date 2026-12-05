@@ -52,6 +52,7 @@ const TEXTOS = {
     'pie.acerca': 'Acerca de Cinc',
     'pie.idioma': 'Idioma',
     'pie.creditos': 'Web hecha por',
+    'pie.donar': 'Invítame a un café',
 
     'tarjeta.nueva': 'Asignatura',
 
@@ -247,6 +248,7 @@ const TEXTOS = {
     'pie.acerca': 'Quant a Cinc',
     'pie.idioma': 'Idioma',
     'pie.creditos': 'Web feta per',
+    'pie.donar': 'Convida’m a un cafè',
 
     'tarjeta.nueva': 'Assignatura',
 
@@ -442,6 +444,7 @@ const TEXTOS = {
     'pie.acerca': 'About Cinc',
     'pie.idioma': 'Language',
     'pie.creditos': 'Made by',
+    'pie.donar': 'Buy me a coffee',
 
     'tarjeta.nueva': 'Subject',
 

@@ -4,7 +4,10 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.6';
+const VERSION = '4.7';
+
+// Enlace para donar (PayPal.me). Vacío = el enlace del pie no se ve.
+const ENLACE_DONAR = 'https://paypal.me/cristianmazilumoya';
 
 // Dónde se guardan los datos (localStorage del navegador)
 const CLAVE = 'cinc-datos';
@@ -1324,6 +1327,12 @@ window.addEventListener('cinc:idioma', () => {
 
 
 // ---------- Arranque ----------
+
+// Enlace «Invítame a un café» del pie
+if (ENLACE_DONAR) {
+  document.getElementById('enlace-donar').href = ENLACE_DONAR;
+  document.getElementById('donar').hidden = false;
+}
 
 traducirPagina();
 datos = cargarDatos();

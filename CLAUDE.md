@@ -3,7 +3,7 @@
 PWA sin servidor (localStorage) para apuntar notas de clase. Ver README.md para el uso y los archivos.
 Web: GitHub Pages en https://cristianvalentinmazilu.github.io/Cinc/ (repo renombrado de `Cinc.` a `Cinc` el 2026-12-02; se decidió seguir en GitHub Pages y no pasar a Cloudflare porque cambiar de dominio borra el localStorage).
 
-## Enfoque actual (2026-12-03, v4.6)
+## Enfoque actual (2026-12-05, v4.7)
 - Para **cualquier estudiante del mundo** (bachillerato, FP, universidad…). **Cinc no calcula medias**: solo registra y muestra notas.
 - Vocabulario: «asignatura» (en los datos sigue siendo `modulos`/`sigla` = abreviatura, por compatibilidad); vista «Todos» (antes «Ciclo»). Sin plantilla de DAW.
 - **Nota libre**: texto de hasta 20 caracteres («8,5», «B+», «Apto»), sin escala ni colores. Números de copias antiguas se muestran con `textoNota()` según el idioma.
@@ -14,6 +14,7 @@ Web: GitHub Pages en https://cristianvalentinmazilu.github.io/Cinc/ (repo renomb
 - Tema (v4.3): menú ⋯ → Tema: Automático / Claro / Oscuro. Se guarda en `cinc-tema`; un `<script>` en el `<head>` pone `data-tema` en `<html>` antes de pintar. CSS: colores oscuros en `@media (prefers-color-scheme: dark) :root:not([data-tema="claro"])` y en `:root[data-tema="oscuro"]`. En claro, fondo `#EDF1F5` y bloques blancos con `--sombra`.
 - Movimiento (v4.6): al final de `styles.css` (variables `--dur*`, `--curva`, keyframes con `translate`/`scale` para no pisar `transform`). Notas escalonadas al cambiar de asignatura (`.detalle.entrando .aparece`, `--i`), detalle desde la derecha en móvil, diálogos/menú/«Deshacer» con entrada y salida (`animarSalida()` + `data-saliendo`, `cerrarDialogo()`, Esc vía evento `cancel`), destello de la nota guardada (`notaDestacada`), hover/pulsación. Todo se apaga con `prefers-reduced-motion`.
 - Pie con créditos: «Web hecha por Cristian Mazilu» + Instagram (solo él).
+- Donaciones (v4.7): «Invítame a un café» en el pie, con PayPal.me. El enlace va en `ENLACE_DONAR` (al principio de `app.js`); vacío = no se ve. Enlace: https://paypal.me/cristianmazilumoya.
 - Quitado antes: medias, reparto, %, mínimos, horas, «¿Cuánto necesito?», «Calcular media».
 
 ## Al cambiar algo
