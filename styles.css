@@ -574,8 +574,19 @@ h1 .punto { color: var(--punto); }
 
 .curso.activo {
   color: var(--sobre-acento);
+  border-color: transparent;
+}
+
+/* La pastilla va aparte para poder deslizarse de un curso a otro (app.js) */
+.cursos { isolation: isolate; }
+.curso { position: relative; }
+.curso.activo::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: 999px;
   background: var(--acento);
-  border-color: var(--acento);
 }
 
 .curso-nuevo { border-style: dashed; }
@@ -790,7 +801,17 @@ h1 .punto { color: var(--punto); }
 
 .asig:hover { border-color: var(--texto-suave); }
 .asig:focus-visible { outline: 3px solid var(--punto); outline-offset: 2px; }
-.asig.seleccionada { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+
+/* El marco de la elegida va aparte para poder deslizarse por la lista (app.js) */
+.asig { position: relative; }
+.asig.seleccionada::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--acento);
+  border-radius: 12px;
+  pointer-events: none;
+}
 
 .asig-abrev {
   flex-shrink: 0;
@@ -1084,7 +1105,9 @@ h1 .punto { color: var(--punto); }
 
 
 /* ============================================================
-   Movimiento (v4.6)
+   Movimiento (v4.6, mejorado en v4.8)
+   Lo que cambia de sitio (filas, marca, alto del detalle) lo mueve
+   conMovimiento() en app.js; aquí va el resto.
    Animaciones cortas con la misma curva. Se usan las propiedades
    «translate» y «scale» (no «transform») para no pisar las que ya hay,
    como el centrado del aviso «Deshacer».
@@ -1096,10 +1119,10 @@ h1 .punto { color: var(--punto); }
   --curva: cubic-bezier(.2, .8, .2, 1);
 }
 
-@keyframes aparecer        { from { opacity: 0; translate: 0 8px; } }
+@keyframes aparecer        { from { opacity: 0; translate: 0 var(--desde, 14px); } }
 @keyframes entrar-derecha  { from { opacity: 0; translate: 24px 0; } }
 @keyframes salir-derecha   { to   { opacity: 0; translate: 24px 0; } }
-@keyframes fundido         { from { opacity: 0; } }
+@keyframes entrar-izquierda { from { opacity: 0; translate: -24px 0; } }
 @keyframes dialogo-entra   { from { opacity: 0; scale: .96; translate: 0 6px; } }
 @keyframes dialogo-sale    { to   { opacity: 0; scale: .97; translate: 0 4px; } }
 @keyframes fondo-entra     { from { opacity: 0; } }
@@ -1111,18 +1134,20 @@ h1 .punto { color: var(--punto); }
 @keyframes subir           { from { opacity: 0; translate: 0 16px; } }
 @keyframes bajar-y-salir   { to   { opacity: 0; translate: 0 16px; } }
 @keyframes aviso-entra     { from { opacity: 0; translate: 0 -6px; } }
+@keyframes aviso-sale      { to   { opacity: 0; translate: 0 -6px; } }
+@keyframes tiempo          { to   { scale: 0 1; } }
 
 /* ---------- Cambiar de asignatura: las notas entran una tras otra ---------- */
 .detalle.entrando .aparece {
   animation: aparecer var(--dur-larga) var(--curva) both;
-  animation-delay: calc(var(--i, 0) * 30ms);
+  animation-delay: calc(var(--i, 0) * 22ms);
 }
 
 /* En pantallas estrechas el detalle entra desde la derecha y sale hacia ella */
 @media (max-width: 899px) {
   body.ver-detalle .curso-vista .detalle { animation: entrar-derecha var(--dur) var(--curva); }
   body.ver-detalle .curso-vista .detalle[data-saliendo] { animation: salir-derecha var(--dur-corta) ease-in forwards; }
-  body:not(.ver-detalle) .columna-lista { animation: fundido var(--dur) var(--curva); }
+  body:not(.ver-detalle) .columna-lista { animation: entrar-izquierda var(--dur) var(--curva); }
 }
 
 /* ---------- Diálogos y menú ⋯ ---------- */
@@ -1136,13 +1161,40 @@ h1 .punto { color: var(--punto); }
 .menu-opciones[data-saliendo] { animation: menu-sale 120ms ease-in forwards; }
 
 /* ---------- Nota recién guardada: destello y «pop» de la nota ---------- */
-.fila-nota.destacada { animation: destello 1.2s ease-out; }
-.fila-nota.destacada .fila-valor { animation: pop var(--dur-larga) var(--curva); }
+/* Con un poco de retraso, para que el diálogo ya se haya cerrado */
+.fila-nota.destacada { animation: destello 1.2s ease-out .15s backwards; }
+.fila-nota.destacada .fila-valor { animation: pop .45s var(--curva) .3s; }
 
 /* ---------- Avisos ---------- */
 .deshacer:not([hidden]) { animation: subir var(--dur) var(--curva); }
 .deshacer[data-saliendo] { animation: bajar-y-salir var(--dur-corta) ease-in forwards; }
 .aviso-principal:not([hidden]) { animation: aviso-entra var(--dur) var(--curva); }
+.aviso-principal[data-saliendo] { animation: aviso-sale var(--dur-corta) ease-in forwards; }
+
+/* Barra con el tiempo que queda para deshacer (los 8 s de app.js) */
+.deshacer { overflow: hidden; }
+.deshacer::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--punto);
+  transform-origin: left;
+  animation: tiempo 8s linear forwards;
+}
+
+/* ---------- Copia de lo que se acaba de borrar, mientras se desvanece ---------- */
+.fantasma {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+/* ---------- Cambio de tema: fundido ---------- */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: var(--dur-larga); }
 
 /* ---------- Detalles al pasar el ratón y al pulsar ---------- */
 .asig,
@@ -1160,14 +1212,16 @@ h1 .punto { color: var(--punto); }
   .asig:hover,
   .proxima:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(22, 38, 61, .08); }
   .fila-nota:hover { transform: translateX(2px); }
-  .asig.seleccionada:hover { box-shadow: 0 0 0 1px var(--acento), 0 6px 18px rgba(22, 38, 61, .08); }
 }
 
+.boton:active,
+.curso:active { transform: scale(.96); }
+
+/* Las filas anchas, menos: si no, parece que se encogen mucho */
 .asig:active,
 .fila-nota:active,
-.boton:active,
-.curso:active,
-.proxima:active { transform: scale(.97); }
+.tarjeta:active,
+.proxima:active { transform: scale(.985); }
 
 /* Botón «+ Nota»: el + gira al pasar el ratón o al tocarlo */
 .boton-nota-mas { display: inline-block; transition: rotate var(--dur) var(--curva); }

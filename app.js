@@ -4,7 +4,7 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.7';
+const VERSION = '4.8';
 
 // Enlace para donar (PayPal.me). Vacío = el enlace del pie no se ve.
 const ENLACE_DONAR = 'https://paypal.me/cristianmazilumoya';
@@ -207,7 +207,8 @@ function animarSalida(elemento, fin, espera = 300) {
   if (sinMovimiento.matches) { fin(); return; }
   let activo = true;
   const terminar = evento => {
-    if (!activo || (evento && evento.target !== elemento)) return;   // animaciones de los hijos, no
+    // Las animaciones de los hijos y de ::before, ::after o ::backdrop no cuentan
+    if (!activo || (evento && (evento.target !== elemento || evento.pseudoElement))) return;
     limpiar();
     fin();
   };
@@ -232,6 +233,143 @@ function cancelarSalida(elemento) {
 function cerrarDialogo(dialogo) {
   if (!dialogo.open || 'saliendo' in dialogo.dataset) return;
   animarSalida(dialogo, () => dialogo.close());
+}
+
+
+// Los elementos que ya estaban se deslizan de su sitio anterior al nuevo, los
+// nuevos aparecen y los borrados se desvanecen. Se mide antes y después de
+// pintar («FLIP»), siempre respecto a su caja: [id de la caja, piezas].
+const CURVA = 'cubic-bezier(.2, .8, .2, 1)';
+const PIEZAS = [
+  ['cursos', '.curso'],
+  ['lista-proximas', '[data-clave]'],
+  ['lista-cursos', '.tarjeta'],
+  ['modulos', '.asig'],
+  ['detalle', '[data-clave]']
+];
+const claveDe = el => el.dataset.clave || el.dataset.id || el.dataset.curso || el.dataset.accion;
+
+// Posición en la página (no en la ventana, para que el scroll no cuente)
+function cajaDe(el) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + scrollX, y: r.top + scrollY, ancho: r.width, alto: r.height };
+}
+
+function medirPiezas() {
+  const foto = { curso: cursoPintado, asignatura: ultimaPintada, cajas: {}, marcas: {} };
+  for (const [id, selector] of PIEZAS) {
+    const caja = document.getElementById(id);
+    const origen = cajaDe(caja);
+    const piezas = new Map();
+    for (const el of caja.querySelectorAll(selector)) {
+      const c = cajaDe(el);
+      if (c.ancho > 0) piezas.set(claveDe(el), { el, ...c, x: c.x - origen.x, y: c.y - origen.y });
+    }
+    foto.cajas[id] = piezas;
+    const marcada = caja.querySelector('.seleccionada, .activo');
+    if (marcada) foto.marcas[id] = piezas.get(claveDe(marcada));
+  }
+  foto.enDetalle = document.body.classList.contains('ver-detalle');
+  foto.seccion = cajaDe(document.getElementById('seccion-modulos'));
+  foto.altoDetalle = document.getElementById('detalle').offsetHeight;
+  return foto;
+}
+
+let cursoPintado = null;    // curso que se ve («datos.cursoActual» cambia antes de pintar)
+let animacionAlto = null;   // la del alto del detalle, para no encadenar dos
+
+function conMovimiento(pintar) {
+  if (sinMovimiento.matches) { pintar(); return; }
+  const antes = medirPiezas();
+  pintar();
+  if (animacionAlto) { animacionAlto.cancel(); animacionAlto = null; }
+  const ahora = medirPiezas();
+
+  // Si hay un diálogo cerrándose encima, se espera un poco para que se vea
+  const delay = document.querySelector('dialog[open]') ? 120 : 0;
+  const opciones = { duration: 350, easing: CURVA, delay, fill: 'backwards' };
+  const mismoCurso = antes.curso === ahora.curso;
+  const mismaAsignatura = antes.asignatura === ahora.asignatura;
+
+  for (const [id] of PIEZAS) {
+    if (id === 'detalle' && !mismaAsignatura) continue;   // lo anima el CSS (.entrando)
+    const viejas = antes.cajas[id];
+    const nuevas = ahora.cajas[id];
+    let orden = 0;
+    for (const [clave, pieza] of nuevas) {
+      const vieja = viejas.get(clave);
+      if (!vieja) {
+        pieza.el.animate([{ opacity: 0, translate: '0 10px' }, {}],
+          { ...opciones, delay: delay + Math.min(orden++, 10) * 25 });
+        continue;
+      }
+      const dx = vieja.x - pieza.x;
+      const dy = vieja.y - pieza.y;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        pieza.el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], opciones);
+      }
+    }
+    // Lo borrado se desvanece donde estaba
+    const caja = document.getElementById(id);
+    if (caja.offsetWidth > 0 && (mismoCurso || id === 'lista-proximas')) {
+      for (const [clave, vieja] of viejas) {
+        if (!nuevas.has(clave) && !vieja.el.isConnected) desvanecer(vieja, cajaDe(caja), delay);
+      }
+    }
+    moverMarca(id, antes.marcas[id], ahora.marcas[id], opciones);
+  }
+
+  // Si aparece o desaparece algo encima (próximas fechas), el bloque se desliza.
+  // Al abrir una asignatura en el móvil no: ahí ya entra desde la derecha.
+  const salto = antes.seccion.y - ahora.seccion.y;
+  if (antes.enDetalle === ahora.enDetalle && antes.seccion.ancho > 0 && ahora.seccion.ancho > 0 && Math.abs(salto) > 1) {
+    document.getElementById('seccion-modulos')
+      .animate([{ translate: `0 ${salto}px` }, { translate: '0 0' }], opciones);
+  }
+
+  // El bloque del detalle crece o encoge en lugar de saltar
+  if (antes.altoDetalle > 0 && ahora.altoDetalle > 0 && Math.abs(antes.altoDetalle - ahora.altoDetalle) > 1) {
+    animacionAlto = document.getElementById('detalle').animate([
+      { height: `${antes.altoDetalle}px`, overflow: 'clip' },
+      { height: `${ahora.altoDetalle}px`, overflow: 'clip' }
+    ], opciones);
+  }
+}
+
+// Copia de un elemento borrado que se desvanece y se quita sola
+function desvanecer(vieja, caja, delay) {
+  const copia = vieja.el.cloneNode(true);
+  copia.classList.add('fantasma');
+  copia.classList.remove('aparece');
+  copia.setAttribute('aria-hidden', 'true');
+  copia.inert = true;
+  Object.assign(copia.style, {
+    left: `${caja.x + vieja.x}px`, top: `${caja.y + vieja.y}px`, width: `${vieja.ancho}px`, height: `${vieja.alto}px`
+  });
+  document.body.appendChild(copia);
+  const animacion = copia.animate([{}, { opacity: 0, scale: .96 }], { duration: 110, easing: 'ease-out', delay, fill: 'forwards' });
+  animacion.onfinish = animacion.oncancel = () => copia.remove();
+}
+
+// El marco de la asignatura elegida y la pastilla del curso (su ::before) van
+// del elemento anterior al nuevo
+function moverMarca(id, vieja, nueva, opciones) {
+  if (!vieja || !nueva || claveDe(vieja.el) === claveDe(nueva.el)) return;
+  nueva.el.animate([{
+    top: `${vieja.y - nueva.y - 1}px`,
+    left: `${vieja.x - nueva.x - 1}px`,
+    right: `${nueva.x + nueva.ancho - vieja.x - vieja.ancho - 1}px`,
+    bottom: `${nueva.y + nueva.alto - vieja.y - vieja.alto - 1}px`
+  }, { top: '-1px', left: '-1px', right: '-1px', bottom: '-1px' }], { ...opciones, pseudoElement: '::before' });
+  if (id === 'cursos') nueva.el.animate([{ color: 'var(--texto-suave)' }, {}], { ...opciones, duration: 200 });
+}
+
+// Sacude un campo con un error (y el mensaje sale debajo)
+function avisarError(mensaje, texto, campo) {
+  mensaje.textContent = texto;
+  if (sinMovimiento.matches) return;
+  campo.closest('.campo').animate(
+    { translate: ['0', '-6px', '5px', '-3px', '2px', '0'] }, { duration: 320, easing: 'ease-out' });
 }
 
 
@@ -312,14 +450,14 @@ function partesFecha(iso) {
   return { dia: d, mes };
 }
 
-// Una nota como fila: fecha a la izquierda, nombre y detalles en medio y la nota a la derecha
 // Orden de aparición de cada elemento del detalle (para el escalonado)
 let ordenAparicion = 0;
-const aparece = () => `aparece" style="--i: ${Math.min(ordenAparicion++, 12)}`;
+const aparece = () => `aparece" style="--i: ${Math.min(ordenAparicion++, 10)}`;
 
 // Nota recién guardada: su fila hace un destello al pintarse
 let notaDestacada = null;
 
+// Una nota como fila: fecha a la izquierda, nombre y detalles en medio y la nota a la derecha
 function htmlFilaNota(a) {
   const fecha = a.fecha
     ? (({ dia, mes }) => `<span class="fecha-caja"><span class="fecha-dia">${dia}</span><span class="fecha-mes">${escapar(mes)}</span></span>`)(partesFecha(a.fecha))
@@ -332,7 +470,7 @@ function htmlFilaNota(a) {
   if (a.comentario) meta.push(a.comentario);
 
   return `
-    <li class="${aparece()}">
+    <li data-clave="${a.id}" class="${aparece()}">
       <button type="button" class="fila-nota ${a.nota === null ? 'sin-nota' : ''} ${a.recuperadaCon ? 'recuperada' : ''} ${a.id === notaDestacada ? 'destacada' : ''}"
               data-id="${a.id}">
         ${fecha}
@@ -345,14 +483,15 @@ function htmlFilaNota(a) {
     </li>`;
 }
 
-function htmlGrupoNotas(titulo, notas) {
+function htmlGrupoNotas(clave, notas) {
   if (notas.length === 0) return '';
   return `
-    <h3 class="grupo-titulo ${aparece()}">${titulo} <span class="grupo-cuenta">${notas.length}</span></h3>
+    <h3 data-clave="${clave}" class="grupo-titulo ${aparece()}">${t(clave)} <span class="grupo-cuenta">${notas.length}</span></h3>
     <ul class="lista-notas">${notas.map(htmlFilaNota).join('')}</ul>`;
 }
 
 let ultimaPintada = null;   // última asignatura pintada en el detalle
+let ultimaPosicion = 0;     // y su sitio en la lista
 
 function pintarDetalle() {
   const detalle = document.getElementById('detalle');
@@ -379,6 +518,10 @@ function pintarDetalle() {
   const visibles = modulosVisibles();
   const posicion = visibles.findIndex(x => x.id === m.id);
 
+  // Si se baja en la lista, las notas entran desde abajo; si se sube, desde arriba
+  detalle.style.setProperty('--desde', posicion < ultimaPosicion ? '-14px' : '14px');
+  ultimaPosicion = posicion;
+
   detalle.innerHTML = `
     <button type="button" class="boton-volver" data-accion="volver">
       <span aria-hidden="true">←</span> ${t('detalle.volver')}
@@ -398,10 +541,10 @@ function pintarDetalle() {
         <button type="button" class="boton" data-accion="editar-modulo">${t('detalle.editar')}</button>
       </div>
     </div>
-    ${htmlGrupoNotas(t('grupo.conNota'), conNota)}
-    ${htmlGrupoNotas(t('grupo.porLlegar'), porLlegar)}
-    ${m.actividades.length === 0 ? `<p class="detalle-vacio ${aparece()}">${t('detalle.vacio')}</p>` : ''}
-    <button type="button" class="boton boton-primario anadir-en-modulo ${aparece()}" data-accion="nueva-nota-modulo">
+    ${htmlGrupoNotas('grupo.conNota', conNota)}
+    ${htmlGrupoNotas('grupo.porLlegar', porLlegar)}
+    ${m.actividades.length === 0 ? `<p data-clave="vacio" class="detalle-vacio ${aparece()}">${t('detalle.vacio')}</p>` : ''}
+    <button type="button" data-clave="anadir" class="boton boton-primario anadir-en-modulo ${aparece()}" data-accion="nueva-nota-modulo">
       ${t('detalle.anadir', { abrev: escapar(m.sigla) })}
     </button>`;
 
@@ -418,6 +561,19 @@ function pintarDetalle() {
   }
 }
 
+// Cambia la asignatura elegida sin volver a crear la lista (así la marca se desliza)
+function marcarElegida() {
+  for (const fila of document.querySelectorAll('#modulos .asig[data-id]')) {
+    const elegida = fila.dataset.id === idSeleccionado;
+    fila.classList.toggle('seleccionada', elegida);
+    fila.setAttribute('aria-current', String(elegida));
+  }
+}
+
+function pintarElegida() {
+  conMovimiento(() => { marcarElegida(); pintarDetalle(); });
+}
+
 // Abre una asignatura. En el móvil, el detalle ocupa la pantalla y el «atrás»
 // del navegador vuelve a la lista.
 function abrirAsignatura(id) {
@@ -428,8 +584,7 @@ function abrirAsignatura(id) {
     detalleAbierto = true;
     window.scrollTo(0, 0);
   }
-  pintarLista();
-  pintarDetalle();
+  pintarElegida();
 }
 
 function cerrarAsignatura() {
@@ -500,7 +655,7 @@ function pintarProximas() {
 
   document.getElementById('proximas').hidden = proximas.length === 0;
   document.getElementById('lista-proximas').innerHTML = proximas.map(({ a, m }) => `
-    <li>
+    <li data-clave="${a.id}">
       <button type="button" class="proxima" data-modulo="${m.id}">
         <span class="proxima-fecha">${escapar(formatearFecha(a.fecha))}</span>
         <span class="proxima-nombre"><strong>${escapar(m.sigla)}</strong> · ${escapar(a.actividad)}
@@ -516,7 +671,8 @@ function mostrarAviso(texto, esError, tipo = null) {
   document.getElementById('aviso-texto').textContent = texto;
   aviso.classList.toggle('error', esError);
   aviso.dataset.tipo = tipo || '';
-  aviso.hidden = false;
+  cancelarSalida(aviso);
+  if (aviso.hidden) conMovimiento(() => { aviso.hidden = false; });   // lo de debajo baja sin saltar
 }
 
 // Al cerrar el recordatorio de la copia, no vuelve a salir en una semana
@@ -527,11 +683,16 @@ document.getElementById('cerrar-aviso').addEventListener('click', () => {
   if (aviso.dataset.tipo === 'copia') {
     try { localStorage.setItem(CLAVE_AVISO_COPIA, String(Date.now())); } catch (e) { /* sin almacenamiento */ }
   }
-  aviso.hidden = true;
+  animarSalida(aviso, () => conMovimiento(() => { aviso.hidden = true; }), 250);
 });
 
 // Vuelve a calcular y pintar todo después de cualquier cambio
 function pintarTodo() {
+  conMovimiento(pintarTodoYa);
+}
+
+function pintarTodoYa() {
+  cursoPintado = datos.cursoActual;
   calcularTodo();
   const visibles = modulosVisibles();
 
@@ -600,8 +761,7 @@ function irAModuloVecino(direccion) {
   if (!vecino) return;   // ya es el primero o el último
 
   idSeleccionado = vecino.id;
-  pintarLista();
-  pintarDetalle();
+  pintarElegida();
 }
 
 // Al soltar una tarjeta sobre otra, la asignatura arrastrada pasa al sitio de la otra
@@ -633,6 +793,8 @@ function ofrecerDeshacer(texto, antes) {
   document.getElementById('deshacer-texto').textContent = texto;
   const aviso = document.getElementById('deshacer');
   cancelarSalida(aviso);
+  aviso.hidden = true;
+  void aviso.offsetWidth;   // si ya se veía, la entrada y la barra de tiempo empiezan de cero
   aviso.hidden = false;
   clearTimeout(temporizadorDeshacer);
   temporizadorDeshacer = setTimeout(ocultarDeshacer, 8000);
@@ -723,16 +885,16 @@ formNota.addEventListener('submit', evento => {
   const nota = limpiarNota(formNota.nota.value);
 
   if (actividad === '') {
-    error.textContent = t('error.nombreNota');
+    avisarError(error, t('error.nombreNota'), formNota.actividad);
     return;
   }
   if (nota !== null && nota.length > MAX_NOTA) {
-    error.textContent = t('error.notaLarga');
+    avisarError(error, t('error.notaLarga'), formNota.nota);
     return;
   }
   const fecha = formNota.fecha.value;   // el campo de fecha da «2026-11-04» o vacío
   if (fecha !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-    error.textContent = t('error.fecha');
+    avisarError(error, t('error.fecha'), formNota.fecha);
     return;
   }
 
@@ -807,13 +969,13 @@ formModulo.addEventListener('submit', evento => {
   const sigla = formModulo.sigla.value.trim();   // la abreviatura
 
   if (nombre === '' || sigla === '') {
-    error.textContent = t('error.asig');
+    avisarError(error, t('error.asig'), nombre === '' ? formModulo.nombre : formModulo.sigla);
     return;
   }
   // La abreviatura no se puede repetir dentro de un mismo curso (sin distinguir mayúsculas)
   const misma = m => m.sigla.toLowerCase() === sigla.toLowerCase();
   if (datos.modulos.some(m => misma(m) && m.cursoId === formModulo.curso.value && m.id !== idEditando)) {
-    error.textContent = t('error.abrevRepetida', { abrev: sigla });
+    avisarError(error, t('error.abrevRepetida', { abrev: sigla }), formModulo.sigla);
     return;
   }
   const valores = { nombre, sigla, cursoId: formModulo.curso.value };
@@ -870,11 +1032,11 @@ formCurso.addEventListener('submit', evento => {
   const nombre = formCurso.nombre.value.trim();
   const error = document.getElementById('error-curso');
   if (nombre === '') {
-    error.textContent = t('error.curso');
+    avisarError(error, t('error.curso'), formCurso.nombre);
     return;
   }
   if (datos.cursos.some(c => c.nombre.toLowerCase() === nombre.toLowerCase() && c.id !== idCursoEditando)) {
-    error.textContent = t('error.cursoRepetido', { nombre });
+    avisarError(error, t('error.cursoRepetido', { nombre }), formCurso.nombre);
     return;
   }
 
@@ -1306,7 +1468,12 @@ selectorTema.addEventListener('change', () => {
     if (tema === 'auto') localStorage.removeItem(CLAVE_TEMA);
     else localStorage.setItem(CLAVE_TEMA, tema);
   } catch (e) { /* sin almacenamiento: solo para esta visita */ }
-  aplicarTema(tema);
+  // Fundido entre los dos temas, si el navegador sabe hacerlo
+  if (document.startViewTransition && !sinMovimiento.matches) {
+    document.startViewTransition(() => aplicarTema(tema)).ready.catch(() => { /* sin fundido */ });
+  } else {
+    aplicarTema(tema);
+  }
 });
 
 aplicarTema(temaGuardado());
