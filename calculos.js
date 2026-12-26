@@ -57,6 +57,74 @@ function aplicarRecuperaciones(notas) {
 }
 
 
+// ---------- Trimestres y cuatrimestres ----------
+
+// Cada curso puede dividirse: curso.division («trimestres» o «cuatrimestres»; sin
+// ella, no se divide) y curso.finales (último día de cada periodo menos el último).
+// Cada periodo tiene una clave («t1», «c2»…): nota.periodo dice en cuál va cada nota
+// y modulo.notasPeriodo guarda las del boletín: { t1: '8', final: 'B+' }.
+const DIVISIONES = {
+  trimestres: ['t1', 't2', 't3'],
+  cuatrimestres: ['c1', 'c2']
+};
+
+function periodosDe(curso) {
+  return (curso && Object.hasOwn(DIVISIONES, curso.division || '') && DIVISIONES[curso.division]) || [];
+}
+
+const esFecha = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+// Fechas propuestas para un curso que empieza en septiembre. «iso»: un día del curso.
+function finalesPorDefecto(division, iso) {
+  const [a, m] = iso.split('-').map(Number);
+  const inicio = m >= 8 ? a : a - 1;
+  if (division === 'trimestres') return [`${inicio}-12-31`, `${inicio + 1}-03-31`];
+  if (division === 'cuatrimestres') return [`${inicio + 1}-01-31`];
+  return [];
+}
+
+// ¿Están todas las fechas y cada una es posterior a la anterior?
+function finalesValidos(division, finales) {
+  const cuantos = periodosDe({ division }).length - 1;
+  return Array.isArray(finales) && finales.length === cuantos && finales.every(esFecha)
+    && finales.every((f, i) => i === 0 || f > finales[i - 1]);
+}
+
+// Periodo que toca por fecha (el último día cuenta como dentro del periodo)
+function periodoPorFecha(curso, iso) {
+  const claves = periodosDe(curso);
+  if (claves.length === 0) return null;
+  const finales = finalesValidos(curso.division, curso.finales) ? curso.finales : finalesPorDefecto(curso.division, iso);
+  const i = finales.findIndex(f => iso <= f);
+  return claves[i === -1 ? claves.length - 1 : i];
+}
+
+// Periodo de una nota: el que tiene puesto o, si no vale para este curso, el de su fecha
+function periodoDeNota(nota, curso, hoy) {
+  return periodosDe(curso).includes(nota.periodo) ? nota.periodo : periodoPorFecha(curso, nota.fecha || hoy);
+}
+
+// Al cambiar la división o las fechas de un curso se reparten sus notas. Las que se
+// habían puesto a mano en otro periodo se quedan donde están.
+function repartirNotas(notas, antes, curso, hoy) {
+  if (periodosDe(curso).length === 0) return;
+  for (const nota of notas) {
+    const aMano = periodosDe(curso).includes(nota.periodo)
+      && (!nota.fecha || antes.division !== curso.division || nota.periodo !== periodoPorFecha(antes, nota.fecha));
+    if (!aMano) nota.periodo = periodoPorFecha(curso, nota.fecha || hoy);
+  }
+}
+
+// Última nota del boletín de una asignatura (la final o la del periodo más avanzado)
+function ultimaNotaPeriodo(modulo, curso) {
+  const notas = modulo.notasPeriodo || {};
+  const claves = periodosDe(curso);
+  if (claves.length === 0) return null;
+  const clave = [...claves, 'final'].reverse().find(c => limpiarNota(notas[c]) !== null);
+  return clave ? { clave, nota: notas[clave] } : null;
+}
+
+
 // ---------- Comprobar archivos que se cargan ----------
 
 // Devuelve la lista de problemas de una copia o de un archivo de asignaturas
@@ -76,6 +144,7 @@ function problemasArchivo(contenido, soloModulos = false) {
     if (!Array.isArray(contenido.cursos)) problemas.push(t('archivo.cursos'));
     else contenido.cursos.forEach((c, i) => {
       if (!c || !esTexto(c.id) || !esTexto(c.nombre)) problemas.push(t('archivo.cursoSinNombre', { n: i + 1 }));
+      else if (!vacio(c.division) && (periodosDe(c).length === 0 || !finalesValidos(c.division, c.finales))) problemas.push(t('archivo.cursoPeriodos', { n: i + 1 }));
     });
   }
 
@@ -85,6 +154,7 @@ function problemasArchivo(contenido, soloModulos = false) {
     if (!soloModulos && !esTexto(m.id)) problemas.push(t('archivo.asigSinId', { quien }));
     if (!esTexto(m.nombre)) problemas.push(t('archivo.asigSinNombre', { quien }));
     if (!esTexto(m.sigla)) problemas.push(t('archivo.asigSinAbrev', { n: i + 1 }));
+    if (!vacio(m.notasPeriodo) && (typeof m.notasPeriodo !== 'object' || !Object.values(m.notasPeriodo).every(notaValida))) problemas.push(t('archivo.asigPeriodos', { quien }));
   });
 
   if (!soloModulos) {

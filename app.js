@@ -4,7 +4,7 @@
 // ============================================================
 
 // Versión de la app (sale en «Acerca de Cinc»)
-const VERSION = '4.8';
+const VERSION = '5.0';
 
 // Enlace para donar (PayPal.me). Vacío = el enlace del pie no se ve.
 const ENLACE_DONAR = 'https://paypal.me/cristianmazilumoya';
@@ -14,6 +14,8 @@ const CLAVE = 'cinc-datos';
 
 // datos = { cursos: [{ id, nombre }], cursoActual: id del curso o «ciclo»,
 //           modulos: [{ id, cursoId, nombre, sigla }]   ← asignaturas (nombre y abreviatura)
+//           (trimestres y cuatrimestres: curso.division, curso.finales, nota.periodo y
+//           modulo.notasPeriodo; se explican en calculos.js)
 //           notas: [{ id, moduloId, actividad, tipo, nota, comentario }],
 //           nota: texto libre («8,5», «B+», «Apto»), un número (copias antiguas) o null
 //           (las copias de versiones anteriores pueden traer reparto, horas, mínimos
@@ -186,6 +188,11 @@ function enCiclo() {
 // Curso que se está viendo (en la vista «Todos», el primero)
 function cursoActivo() {
   return datos.cursos.find(c => c.id === datos.cursoActual) || datos.cursos[0];
+}
+
+// Curso de una asignatura
+function cursoDe(modulo) {
+  return datos.cursos.find(c => c.id === modulo.cursoId);
 }
 
 // Asignaturas del curso que se está viendo (en «Todos», todas)
@@ -418,6 +425,7 @@ function pintarLista() {
     boton.dataset.id = m.id;
     boton.draggable = true;   // se puede arrastrar para cambiar el orden
     const elegida = m.id === idSeleccionado;
+    const boletin = ultimaNotaPeriodo(m, cursoDe(m));
     if (elegida) boton.classList.add('seleccionada');
     boton.setAttribute('aria-current', elegida ? 'true' : 'false');
 
@@ -427,6 +435,8 @@ function pintarLista() {
         <span class="asig-nombre">${escapar(m.nombre)}</span>
         <span class="asig-cuenta">${t('asig.cuenta', { notas: puestas, porLlegar })}</span>
       </span>
+      ${boletin ? `<span class="asig-boletin"><span class="asig-boletin-nota">${escapar(textoNota(boletin.nota))}</span>
+        <span class="asig-boletin-periodo">${t('periodo.corto.' + boletin.clave)}</span></span>` : ''}
       <span class="asig-flecha" aria-hidden="true">›</span>`;
 
     contenedor.appendChild(boton);
@@ -490,6 +500,51 @@ function htmlGrupoNotas(clave, notas) {
     <ul class="lista-notas">${notas.map(htmlFilaNota).join('')}</ul>`;
 }
 
+// Periodos plegados en este dispositivo: «idCurso:t1» (vale para todas las asignaturas del curso)
+const CLAVE_PLEGADOS = 'cinc-plegados';
+let plegados = new Set();
+try { plegados = new Set(JSON.parse(localStorage.getItem(CLAVE_PLEGADOS)) || []); } catch (e) { /* ninguno */ }
+
+function plegarPeriodo(cursoId, clave, plegar) {
+  plegados[plegar ? 'add' : 'delete'](`${cursoId}:${clave}`);
+  try { localStorage.setItem(CLAVE_PLEGADOS, JSON.stringify([...plegados])); } catch (e) { /* solo esta visita */ }
+}
+
+// Nota del boletín, como botón para ponerla o cambiarla
+function htmlNotaPeriodo(m, clave) {
+  const nota = limpiarNota((m.notasPeriodo || {})[clave]);
+  const destacada = notaDestacada === clave ? 'destacada' : '';
+  return `<button type="button" class="nota-periodo ${nota === null ? 'sin-poner' : ''} ${destacada}" data-accion="nota-periodo" data-periodo="${clave}"
+      aria-label="${escapar(t('periodo.aria', { periodo: t('periodo.' + clave), nota: textoNota(nota) }))}">${
+      nota === null ? t('periodo.poner') : escapar(textoNota(nota))}</button>`;
+}
+
+// Un trimestre o cuatrimestre: título (se pliega), nota del boletín y sus notas,
+// primero las que ya tienen nota
+function htmlPeriodo(m, clave, notas) {
+  const plegado = notas.length > 0 && plegados.has(`${m.cursoId}:${clave}`);
+  return `
+    <div data-clave="periodo-${clave}" class="periodo-cabecera ${aparece()}">
+      <h3><button type="button" class="periodo-plegar" data-accion="plegar" data-periodo="${clave}"
+          aria-expanded="${!plegado}" ${notas.length === 0 ? 'disabled' : ''}>
+        <span class="periodo-flecha" aria-hidden="true">›</span>${t('periodo.' + clave)}
+        <span class="grupo-cuenta">${notas.length}</span></button></h3>
+      ${htmlNotaPeriodo(m, clave)}
+    </div>
+    ${notas.length > 0 && !plegado ? `<ul class="lista-notas">${notas.map(htmlFilaNota).join('')}</ul>` : ''}`;
+}
+
+function htmlPeriodos(m, notas) {
+  const curso = cursoDe(m);
+  const hoy = hoyISO();
+  return periodosDe(curso)
+    .map(clave => htmlPeriodo(m, clave, notas.filter(a => periodoDeNota(a, curso, hoy) === clave))).join('') + `
+    <div data-clave="periodo-final" class="periodo-cabecera periodo-final ${aparece()}">
+      <h3>${t('periodo.final')}</h3>
+      ${htmlNotaPeriodo(m, 'final')}
+    </div>`;
+}
+
 let ultimaPintada = null;   // última asignatura pintada en el detalle
 let ultimaPosicion = 0;     // y su sitio en la lista
 
@@ -513,6 +568,8 @@ function pintarDetalle() {
 
   const porLlegar = ordenarPorLlegar(m.actividades.filter(a => a.nota === null));
   const conNota = ordenarNotas(m.actividades.filter(a => a.nota !== null));
+
+  const dividido = periodosDe(cursoDe(m)).length > 0;
 
   // Posición de la asignatura en la lista, para desactivar las flechas en los extremos
   const visibles = modulosVisibles();
@@ -541,16 +598,17 @@ function pintarDetalle() {
         <button type="button" class="boton" data-accion="editar-modulo">${t('detalle.editar')}</button>
       </div>
     </div>
-    ${htmlGrupoNotas('grupo.conNota', conNota)}
-    ${htmlGrupoNotas('grupo.porLlegar', porLlegar)}
-    ${m.actividades.length === 0 ? `<p data-clave="vacio" class="detalle-vacio ${aparece()}">${t('detalle.vacio')}</p>` : ''}
+    ${dividido
+      ? htmlPeriodos(m, [...conNota, ...porLlegar])
+      : htmlGrupoNotas('grupo.conNota', conNota) + htmlGrupoNotas('grupo.porLlegar', porLlegar)}
+    ${!dividido && m.actividades.length === 0 ? `<p data-clave="vacio" class="detalle-vacio ${aparece()}">${t('detalle.vacio')}</p>` : ''}
     <button type="button" data-clave="anadir" class="boton boton-primario anadir-en-modulo ${aparece()}" data-accion="nueva-nota-modulo">
       ${t('detalle.anadir', { abrev: escapar(m.sigla) })}
     </button>`;
 
   // La nota recién guardada: destello y, si no se ve, se lleva a la vista
   if (notaDestacada) {
-    const fila = detalle.querySelector('.fila-nota.destacada');
+    const fila = detalle.querySelector('.destacada');
     notaDestacada = null;
     if (fila) {
       const caja = fila.getBoundingClientRect();
@@ -840,12 +898,41 @@ function abrirNota(idNota, idModulo) {
   formNota.comentario.value = nota ? nota.comentario : '';
   formNota.fecha.value = nota && nota.fecha ? nota.fecha : '';
   rellenarRecuperaciones(nota ? nota.recuperaDe : null);
+  rellenarPeriodos(nota);
   document.getElementById('borrar-nota').hidden = !nota;
   document.getElementById('error-nota').textContent = '';
 
   dialogoNota.showModal();
   formNota.actividad.focus();
 }
+
+// Desplegable del trimestre o cuatrimestre (oculto si el curso no se divide).
+// Mientras no se elija a mano, sigue a la fecha.
+let periodoAMano = false;
+
+function cursoDelFormulario() {
+  return cursoDe(datos.modulos.find(m => m.id === formNota.modulo.value));
+}
+
+function rellenarPeriodos(nota) {
+  const curso = cursoDelFormulario();
+  const claves = periodosDe(curso);
+  document.getElementById('campo-periodo').hidden = claves.length === 0;
+  formNota.periodo.innerHTML = claves.map(c => `<option value="${c}">${t('periodo.' + c)}</option>`).join('');
+  periodoAMano = false;
+  if (claves.length === 0) return;
+  document.getElementById('etiqueta-periodo').textContent = t('campo.periodo.' + curso.division);
+  const porFecha = periodoPorFecha(curso, formNota.fecha.value || hoyISO());
+  formNota.periodo.value = nota ? periodoDeNota(nota, curso, hoyISO()) : porFecha;
+  periodoAMano = Boolean(nota) && formNota.periodo.value !== porFecha;
+}
+
+formNota.periodo.addEventListener('change', () => { periodoAMano = true; });
+formNota.fecha.addEventListener('change', () => {
+  const curso = cursoDelFormulario();
+  if (periodoAMano || !esFecha(formNota.fecha.value) || periodosDe(curso).length === 0) return;
+  formNota.periodo.value = periodoPorFecha(curso, formNota.fecha.value);
+});
 
 // Desplegable «Recuperación de»: notas de la asignatura elegida que no son a su vez
 // recuperaciones (ni la propia nota)
@@ -874,7 +961,10 @@ function aplicarRecuperacionEnFormulario() {
 }
 
 formNota.recuperaDe.addEventListener('change', aplicarRecuperacionEnFormulario);
-formNota.modulo.addEventListener('change', () => rellenarRecuperaciones(null));
+formNota.modulo.addEventListener('change', () => {
+  rellenarRecuperaciones(null);
+  rellenarPeriodos(null);
+});
 
 formNota.addEventListener('submit', evento => {
   evento.preventDefault();
@@ -908,6 +998,12 @@ formNota.addEventListener('submit', evento => {
     recuperaDe: formNota.recuperaDe.value || null
   };
 
+  // Si el curso no se divide, no se toca el periodo que pudiera tener la nota
+  if (formNota.periodo.value) {
+    valores.periodo = formNota.periodo.value;
+    plegarPeriodo(cursoDelFormulario().id, valores.periodo, false);   // que se vea la nota guardada
+  }
+
   if (idEditando) {
     Object.assign(datos.notas.find(n => n.id === idEditando), valores);
     notaDestacada = idEditando;
@@ -936,6 +1032,39 @@ document.getElementById('borrar-nota').addEventListener('click', () => {
   pintarTodo();
   cerrarDialogo(dialogoNota);
   ofrecerDeshacer(t('borrada.nota', { nombre: nota.actividad }), antes);
+});
+
+
+// ---------- Notas del boletín ----------
+
+const dialogoPeriodo = document.getElementById('dialogo-periodo');
+const formPeriodo = document.getElementById('form-periodo');
+let periodoEditando = null;   // { moduloId, clave }
+
+function abrirNotaPeriodo(clave) {
+  const modulo = datos.modulos.find(m => m.id === idSeleccionado);
+  periodoEditando = { moduloId: modulo.id, clave };
+  document.getElementById('titulo-periodo').textContent = `${modulo.sigla} · ${t('periodo.' + clave)}`;
+  const nota = limpiarNota((modulo.notasPeriodo || {})[clave]);
+  formPeriodo.nota.value = nota === null ? '' : textoNota(nota);
+  dialogoPeriodo.showModal();
+  formPeriodo.nota.select();
+}
+
+formPeriodo.addEventListener('submit', evento => {
+  evento.preventDefault();
+  const modulo = datos.modulos.find(m => m.id === periodoEditando.moduloId);
+  if (modulo) {   // puede haberse borrado desde otro dispositivo
+    const nota = limpiarNota(formPeriodo.nota.value);   // el campo ya limita a 20 caracteres
+    const notas = { ...modulo.notasPeriodo };
+    if (nota === null) delete notas[periodoEditando.clave];
+    else notas[periodoEditando.clave] = nota;
+    modulo.notasPeriodo = notas;
+    if (nota !== null) notaDestacada = periodoEditando.clave;
+    guardar();
+    pintarTodo();
+  }
+  cerrarDialogo(dialogoPeriodo);
 });
 
 
@@ -1022,10 +1151,35 @@ function abrirCurso(idCurso) {
   formCurso.nombre.value = curso ? curso.nombre : '';
   // «Eliminar curso» sale siempre al editar (también si es el único)
   document.getElementById('borrar-curso').hidden = !curso;
+  formCurso.division.value = periodosDe(curso).length > 0 ? curso.division : '';
+  pintarFinales();
   document.getElementById('error-curso').textContent = '';
   dialogoCurso.showModal();
   formCurso.nombre.focus();
 }
+
+// Notas de un curso
+function notasDelCurso(idCurso) {
+  const suyos = new Set(datos.modulos.filter(m => m.cursoId === idCurso).map(m => m.id));
+  return datos.notas.filter(n => suyos.has(n.moduloId));
+}
+
+// Fechas de fin de cada periodo menos el último: las guardadas o unas aproximadas
+function pintarFinales() {
+  const division = formCurso.division.value;
+  const curso = datos.cursos.find(c => c.id === idCursoEditando);
+  document.getElementById('division-fechas').hidden = !division;
+  const guardadas = curso && finalesValidos(division, curso.finales);
+  const primera = notasDelCurso(idCursoEditando).map(n => n.fecha).filter(Boolean).sort()[0];
+  const finales = guardadas ? curso.finales : finalesPorDefecto(division, primera || hoyISO());
+  document.getElementById('division-finales').innerHTML = finales.map((fecha, i) => `
+    <label class="campo">
+      <span>${t('division.fin', { periodo: t('periodo.' + DIVISIONES[division][i]) })}</span>
+      <input type="date" class="final-periodo" value="${escapar(fecha)}">
+    </label>`).join('');
+}
+
+formCurso.division.addEventListener('change', pintarFinales);
 
 formCurso.addEventListener('submit', evento => {
   evento.preventDefault();
@@ -1040,10 +1194,25 @@ formCurso.addEventListener('submit', evento => {
     return;
   }
 
+  const division = formCurso.division.value;
+  const campos = [...formCurso.querySelectorAll('.final-periodo')];
+  const finales = campos.map(c => c.value);
+  if (division && !finalesValidos(division, finales)) {
+    const malo = campos.find((c, i) => !esFecha(c.value) || (i > 0 && c.value <= finales[i - 1])) || campos[0];
+    avisarError(error, t('error.finales'), malo);
+    return;
+  }
+
   if (idCursoEditando) {
-    datos.cursos.find(c => c.id === idCursoEditando).nombre = nombre;
+    const curso = datos.cursos.find(c => c.id === idCursoEditando);
+    const antes = { ...curso };
+    curso.nombre = nombre;
+    // Sin dividir no se borra nada: si se vuelve a dividir, todo sigue en su sitio
+    if (division) Object.assign(curso, { division, finales });
+    else delete curso.division;
+    repartirNotas(notasDelCurso(curso.id), antes, curso, hoyISO());
   } else {
-    const nuevo = { id: nuevoId(), nombre };
+    const nuevo = { id: nuevoId(), nombre, ...(division ? { division, finales } : {}) };
     datos.cursos.push(nuevo);
     datos.cursoActual = nuevo.id;
   }
@@ -1360,6 +1529,13 @@ detalle.addEventListener('click', evento => {
   else if (boton && boton.dataset.accion === 'editar-modulo') abrirModulo(idSeleccionado);
   else if (boton && boton.dataset.accion === 'modulo-anterior') irAModuloVecino(-1);
   else if (boton && boton.dataset.accion === 'modulo-siguiente') irAModuloVecino(1);
+  else if (boton && boton.dataset.accion === 'nota-periodo') abrirNotaPeriodo(boton.dataset.periodo);
+  else if (boton && boton.dataset.accion === 'plegar') {
+    const { periodo } = boton.dataset;
+    plegarPeriodo(datos.modulos.find(m => m.id === idSeleccionado).cursoId, periodo, boton.getAttribute('aria-expanded') === 'true');
+    conMovimiento(pintarDetalle);
+    detalle.querySelector(`.periodo-plegar[data-periodo="${periodo}"]`).focus();   // el botón se ha vuelto a crear
+  }
   else if (boton && boton.dataset.accion === 'nueva-nota-modulo') abrirNota(null, idSeleccionado);
   else if (fila) abrirNota(fila.dataset.id);
 });

@@ -12,7 +12,7 @@ Web: https://cristianvalentinmazilu.github.io/Cinc/
 | `styles.css` | Diseño (modo claro y oscuro) |
 | `textos.js` | Todos los textos en `es`, `ca` y `en`, la función `t()` y el cambio de idioma |
 | `app.js` | Guarda los datos, pinta la página y gestiona los formularios |
-| `calculos.js` | Notas libres, recuperaciones y comprobación de archivos (sin tocar la página) |
+| `calculos.js` | Notas libres, recuperaciones, trimestres y comprobación de archivos (sin tocar la página) |
 | `sync.js` | Sincronización con la cuenta de Google (Firebase) |
 | `pruebas.html` + `pruebas.js` | Pruebas automáticas de `calculos.js` y `textos.js`: ábrela y todo debe salir en verde |
 | `manifest.webmanifest` + `sw.js` | Lo que hace que la web se pueda instalar y abra sin conexión |
@@ -24,12 +24,13 @@ Web: https://cristianvalentinmazilu.github.io/Cinc/
 2. **Cursos:** arriba hay un botón por curso y «+ Curso» para crear otro. Cada curso tiene sus propias asignaturas; «Editar curso» cambia el nombre o, con «Eliminar curso», lo borra con sus asignaturas y notas (si era el único, queda un curso vacío). Con dos o más cursos aparece «Todos»: una tarjeta por curso con las abreviaturas de sus asignaturas.
 3. **Asignaturas:** «Crear una asignatura» (la primera vez) o «+ Asignatura» al final de la lista. Cada una tiene nombre, abreviatura y curso. En la lista se ve cuántas notas tiene y cuántas quedan por llegar.
 4. **Notas:** «+ Nota» arriba, o «+ Añadir nota de …» en el detalle. Las notas se ven en dos grupos, «Con nota» y «Por llegar», cada una con su fecha en una cajita y la nota grande a la derecha. La nota es **libre**: se escribe tal como la den (`8,5`, `B+`, `17/20`, `Apto`…), hasta 20 caracteres. Vacía = pendiente. Toca una nota para editarla o borrarla.
-5. **Fechas:** cada nota puede tener fecha. Las que aún no tienen nota salen en «Próximas fechas» (las 5 más cercanas). «Añadir al calendario» descarga un `.ics` con aviso el día antes a las 9:00.
-6. **Recuperaciones:** en «Recuperación de» se elige la nota que se recupera. Cuando la recuperación tiene nota, la original sale tachada.
-7. **Copia de seguridad:** menú «⋯» → «Copia de seguridad». Descargar, compartir (en el móvil) o cargar una copia. «Descargar asignaturas sin notas» sirve para pasar las asignaturas a un compañero.
-8. **Deshacer:** al borrar una nota, una asignatura o un curso sale «Deshacer» durante 8 segundos.
-9. **Idioma:** en el menú «⋯», Castellano / Català / English. La primera vez se elige según el idioma del dispositivo (catalán → ca; castellano, gallego o euskera → es; el resto → en). Se guarda en `cinc-idioma`, por dispositivo.
-10. **Tema:** en el menú «⋯», Automático (el del sistema), Claro u Oscuro. Se guarda en `cinc-tema`, por dispositivo.
+5. **Trimestres y cuatrimestres:** en «Editar curso» → «Dividir el curso en». Se ponen las fechas de fin de cada periodo y las notas se reparten según su fecha (se puede cambiar en cada nota). El detalle muestra cada periodo con sus notas, que se puede plegar, y al lado la nota del boletín, que se escribe a mano, igual que la «Nota final». La última aparece también en la lista de asignaturas. Si se quita la división, no se borra nada.
+6. **Fechas:** cada nota puede tener fecha. Las que aún no tienen nota salen en «Próximas fechas» (las 5 más cercanas). «Añadir al calendario» descarga un `.ics` con aviso el día antes a las 9:00.
+7. **Recuperaciones:** en «Recuperación de» se elige la nota que se recupera. Cuando la recuperación tiene nota, la original sale tachada.
+8. **Copia de seguridad:** menú «⋯» → «Copia de seguridad». Descargar, compartir (en el móvil) o cargar una copia. «Descargar asignaturas sin notas» sirve para pasar las asignaturas a un compañero.
+9. **Deshacer:** al borrar una nota, una asignatura o un curso sale «Deshacer» durante 8 segundos.
+10. **Idioma:** en el menú «⋯», Castellano / Català / English. La primera vez se elige según el idioma del dispositivo (catalán → ca; castellano, gallego o euskera → es; el resto → en). Se guarda en `cinc-idioma`, por dispositivo.
+11. **Tema:** en el menú «⋯», Automático (el del sistema), Claro u Oscuro. Se guarda en `cinc-tema`, por dispositivo.
 
 Cinc tiene animaciones cortas (al cambiar de asignatura, abrir ventanas, guardar una nota…) que se desactivan solas si el sistema tiene activado «Reducir movimiento».
 
@@ -41,6 +42,7 @@ Al cargar una copia se comprueba cada dato (notas de hasta 20 caracteres, fechas
 
 - En `localStorage`, clave `cinc-datos`. En los datos, las asignaturas se siguen llamando `modulos` y la abreviatura `sigla`, para que las copias y la sincronización de versiones anteriores sigan valiendo.
 - `nota` es texto, `null` (pendiente) o un número (copias antiguas, que se muestran con el formato del idioma).
+- Periodos: `curso.division`, `curso.finales`, `nota.periodo` y `notasPeriodo` en cada asignatura (explicados en `calculos.js`).
 - Las copias antiguas con reparto, horas, mínimos o porcentajes se cargan igual; esos campos se guardan pero no se usan.
 
 ### Añadir un idioma

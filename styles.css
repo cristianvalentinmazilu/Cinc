@@ -1031,6 +1031,87 @@ h1 .punto { color: var(--punto); }
 .sin-nota .fila-valor { color: var(--texto-suave); opacity: .5; }
 .recuperada .fila-nombre { opacity: .7; }
 
+/* ---------- Trimestres y cuatrimestres ---------- */
+.periodo-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 24px 0 6px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--fondo);
+}
+
+.periodo-cabecera h3 { margin: 0; min-width: 0; font-size: .95rem; font-weight: 700; }
+
+.periodo-plegar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.periodo-plegar:disabled { cursor: default; }
+.periodo-plegar:disabled .periodo-flecha { visibility: hidden; }
+.periodo-plegar:focus-visible { outline: 2px solid var(--punto); outline-offset: 2px; }
+.periodo-flecha { font-size: 1.2rem; line-height: 1; color: var(--texto-suave); transition: rotate .15s; }
+.periodo-plegar[aria-expanded="true"] .periodo-flecha { rotate: 90deg; }
+
+/* Nota del boletín */
+.nota-periodo {
+  flex-shrink: 0;
+  max-width: 50%;
+  min-width: 52px;
+  min-height: 40px;
+  font-family: var(--serifa);
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  color: var(--sobre-acento);
+  background: var(--acento);
+  border: 1px solid var(--acento);
+  border-radius: 9px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.nota-periodo.sin-poner {
+  font-family: var(--sans);
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  background: transparent;
+  border: 1px dashed var(--texto-suave);
+}
+
+.nota-periodo:hover { opacity: .85; }
+.nota-periodo:focus-visible { outline: 3px solid var(--punto); outline-offset: 2px; }
+.periodo-final h3 { padding: 6px 0; }
+
+.campos-finales { align-items: flex-end; }
+
+/* Última nota del boletín, en la lista de asignaturas */
+.asig-boletin { flex-shrink: 0; max-width: 84px; text-align: right; line-height: 1.15; }
+.asig-boletin-nota {
+  display: block;
+  font-family: var(--serifa);
+  font-size: 1.25rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asig-boletin-periodo { display: block; font-size: .68rem; color: var(--texto-suave); white-space: nowrap; }
+
 .detalle-vacio {
   color: var(--texto-suave);
   text-align: center;
@@ -1164,6 +1245,8 @@ h1 .punto { color: var(--punto); }
 /* Con un poco de retraso, para que el diálogo ya se haya cerrado */
 .fila-nota.destacada { animation: destello 1.2s ease-out .15s backwards; }
 .fila-nota.destacada .fila-valor { animation: pop .45s var(--curva) .3s; }
+
+.nota-periodo.destacada { animation: pop .45s var(--curva) .3s; }
 
 /* ---------- Avisos ---------- */
 .deshacer:not([hidden]) { animation: subir var(--dur) var(--curva); }

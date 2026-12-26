@@ -73,6 +73,36 @@ caso('Notas', 'más de 20 caracteres no es válida', notaValida('x'.repeat(21)),
 }
 
 
+// ---------- Trimestres y cuatrimestres ----------
+
+{
+  const tri = { division: 'trimestres', finales: ['2026-12-22', '2027-03-20'] };
+  const cua = { division: 'cuatrimestres', finales: ['2027-01-31'] };
+  const hoy = '2026-12-26';
+  caso('Periodos', 'el último día cuenta en ese trimestre', periodoPorFecha(tri, '2026-12-22'), 't1');
+  caso('Periodos', 'el día siguiente ya es el otro', periodoPorFecha(tri, '2026-12-23'), 't2');
+  caso('Periodos', 'después de la última fecha: el último', periodoPorFecha(tri, '2027-06-01'), 't3');
+  caso('Periodos', 'curso sin dividir: ninguno', periodoPorFecha({}, hoy), null);
+  caso('Periodos', 'fechas propuestas en otoño', finalesPorDefecto('trimestres', '2026-10-01'), ['2026-12-31', '2027-03-31']);
+  caso('Periodos', 'fechas propuestas en primavera', finalesPorDefecto('cuatrimestres', '2027-04-01'), ['2027-01-31']);
+  caso('Periodos', 'fechas desordenadas: no valen', finalesValidos('trimestres', ['2027-03-20', '2026-12-22']), false);
+  caso('Periodos', 'nota sin periodo: el de su fecha', periodoDeNota({ fecha: '2027-02-01' }, tri, hoy), 't2');
+
+  const notas = [{ fecha: '2026-10-01' }, { fecha: '2027-02-01' }, { fecha: null }, { fecha: '2026-10-01', periodo: 't2' }];
+  repartirNotas(notas, {}, tri, hoy);
+  caso('Periodos', 'reparte por fecha y respeta las puestas a mano', notas.map(n => n.periodo), ['t1', 't2', 't2', 't2']);
+  repartirNotas(notas, tri, { ...tri, finales: ['2026-09-30', '2027-01-31'] }, hoy);
+  caso('Periodos', 'al cambiar las fechas se vuelven a repartir', notas.map(n => n.periodo), ['t2', 't3', 't2', 't2']);
+  repartirNotas(notas, tri, cua, hoy);
+  caso('Periodos', 'de trimestres a cuatrimestres', notas.map(n => n.periodo), ['c1', 'c2', 'c1', 'c1']);
+
+  const m = { notasPeriodo: { t1: '8', t2: 'B+', c1: '5' } };
+  caso('Periodos', 'última nota del boletín', ultimaNotaPeriodo(m, tri), { clave: 't2', nota: 'B+' });
+  caso('Periodos', 'cada división tiene sus notas', ultimaNotaPeriodo(m, cua), { clave: 'c1', nota: '5' });
+  caso('Periodos', 'sin dividir no hay boletín', ultimaNotaPeriodo(m, {}), null);
+}
+
+
 // ---------- Textos ----------
 
 {
@@ -129,6 +159,15 @@ caso('Archivos', 'copia antigua (sin cursos, fechas ni horas): sin problemas',
 {
   const c = copiaBuena(); c.modulos[0].reparto = { examenes: 80, practicas: 40 };
   caso('Archivos', 'criterios de versiones anteriores: se ignoran', problemasArchivo(c).length, 0);
+}
+{
+  const c = copiaBuena();
+  Object.assign(c.cursos[0], { division: 'trimestres', finales: ['2026-12-22', '2027-03-20'] });
+  c.modulos[0].notasPeriodo = { t1: '8' };
+  caso('Archivos', 'curso con trimestres: sin problemas', problemasArchivo(c).length, 0);
+  c.cursos[0].finales = ['mal'];
+  c.modulos[0].notasPeriodo = { t1: { valor: 8 } };
+  caso('Archivos', 'trimestres y notas de boletín mal: se rechazan', problemasArchivo(c).length, 2);
 }
 caso('Archivos', 'módulos compartidos sin id: sin problemas',
   problemasArchivo({ tipo: 'modulos', modulos: [{ nombre: 'BBDD', sigla: 'BBDD', reparto: null, horas: null }] }, true).length, 0);

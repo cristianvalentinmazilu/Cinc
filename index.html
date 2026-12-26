@@ -174,6 +174,12 @@
       </div>
       <p id="ayuda-recuperacion" class="ayuda" hidden></p>
 
+      <!-- Solo si el curso está dividido en trimestres o cuatrimestres -->
+      <label id="campo-periodo" class="campo" hidden>
+        <span id="etiqueta-periodo"></span>
+        <select name="periodo"></select>
+      </label>
+
       <label class="campo">
         <span><span data-t="campo.comentario">Comentario</span> <em data-t="opcionalParen">(opcional)</em></span>
         <input name="comentario" type="text" autocomplete="off">
@@ -229,9 +235,37 @@
         <input name="nombre" type="text" autocomplete="off" maxlength="30" data-t-placeholder="curso.nombrePh">
       </label>
       <p class="ayuda" data-t="curso.ayuda"></p>
+      <label class="campo">
+        <span data-t="campo.division">Dividir el curso en</span>
+        <select name="division">
+          <option value="" data-t="division.no">Sin dividir</option>
+          <option value="trimestres" data-t="division.trimestres">Trimestres</option>
+          <option value="cuatrimestres" data-t="division.cuatrimestres">Cuatrimestres</option>
+        </select>
+      </label>
+      <div id="division-fechas" hidden>
+        <div id="division-finales" class="campos-fila campos-finales"></div>
+        <p class="ayuda" data-t="division.ayuda"></p>
+      </div>
       <p id="error-curso" class="error" role="alert"></p>
       <div class="dialogo-botones">
         <button type="button" id="borrar-curso" class="boton boton-peligro" data-t="curso.eliminar">Eliminar curso</button>
+        <button type="button" class="boton" data-cerrar data-t="cancelar">Cancelar</button>
+        <button type="submit" class="boton boton-primario" data-t="guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Nota del boletín: de un trimestre, un cuatrimestre o la final -->
+  <dialog id="dialogo-periodo" class="dialogo" aria-labelledby="titulo-periodo">
+    <form id="form-periodo" novalidate>
+      <h2 id="titulo-periodo"></h2>
+      <label class="campo">
+        <span data-t="campo.nota">Nota</span>
+        <input name="nota" type="text" autocomplete="off" maxlength="20" data-t-placeholder="nota.notaPh">
+      </label>
+      <p class="ayuda" data-t="periodo.ayuda"></p>
+      <div class="dialogo-botones">
         <button type="button" class="boton" data-cerrar data-t="cancelar">Cancelar</button>
         <button type="submit" class="boton boton-primario" data-t="guardar">Guardar</button>
       </div>
